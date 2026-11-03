@@ -116,6 +116,13 @@ def build_report():
                 "numpy_dot": lambda: float(np.dot(a, b)),
                 "fsum_rounded_products": lambda: math.fsum(a * b),
             }
+            # Python floats exercise sumprod's extended-precision path. Passing
+            # NumPy scalars instead can select generic object arithmetic.
+            if hasattr(math, "sumprod"):
+                left_list, right_list = a.tolist(), b.tolist()
+                methods["math_sumprod_prebuilt_lists"] = lambda: math.sumprod(
+                    left_list, right_list
+                )
             timing = SHARED["measure"](methods)
             samples.append(
                 {
@@ -146,6 +153,14 @@ def build_report():
                 "rounded_reference": float(exact),
                 "legacy": outcome(lambda: legacy_dot(a, b), exact),
                 "native": outcome(lambda: dot_array(a, b, backend="native"), exact),
+                "math_sumprod": (
+                    outcome(
+                        lambda: math.sumprod(list(map(float, a)), list(map(float, b))),
+                        exact,
+                    )
+                    if hasattr(math, "sumprod")
+                    else {"unavailable": "requires Python 3.12 or newer"}
+                ),
             }
         )
     python_paths = sorted(
@@ -175,7 +190,11 @@ def build_report():
             Path(kernels.__file__).read_bytes()
         ).hexdigest(),
         "python_source_sha256": SHARED["source_hash"](ROOT, python_paths),
-        "methodology": "seed 840; Fraction oracle; prepared inputs; nine shuffled calibrated rounds; GC disabled; shared host, no CPU pinning; SVD baseline substitutes only dot2",
+        "methodology": "seed 840; Fraction oracle; prepared inputs including Python float lists for math.sumprod; nine shuffled calibrated rounds; GC disabled; shared host, no CPU pinning; SVD baseline substitutes only dot2",
+        "unavailable_methods": (
+            {} if hasattr(math, "sumprod")
+            else {"math_sumprod_prebuilt_lists": "requires Python 3.12 or newer"}
+        ),
         "scenarios": samples,
         "boundaries": boundaries,
         "svd": svd,

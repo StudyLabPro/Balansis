@@ -1,5 +1,27 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Resolve NumPy and Pydantic versions for current Python interpreters instead
+  of restricting every installation to NumPy 1.x.
+- Compare summation examples with the actual Python builtin, an explicit
+  sequential loop, `math.fsum` and NumPy. Python 3.12+ summation improvements
+  no longer produce misleading accuracy claims or regression failures.
+- Treat tied benchmark errors as ties; reject missing and nonfinite regression
+  metrics, including a change from zero to positive error.
+
+### Changed
+
+- Explain the library's intended users, exact dot-product contract, singular
+  policies and limits in English and Russian introductions.
+- Document `math.sumprod`, decimal and rational alternatives, and distinguish
+  compensation diagnostics from error bounds and formal models from runtime
+  implementation guarantees.
+- Execute examples and documentation snippets in validation, with current
+  Python compatibility checks and dependency metadata.
+
 ## [1.2.0]
 
 ### Added

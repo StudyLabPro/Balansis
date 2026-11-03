@@ -72,7 +72,7 @@ def compensated_array_add(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     result = a64 + b64
     # Kahan two-sum correction: recover the rounding error lost in result = a + b
     comp = (a64 - result) + b64
-    return result + comp
+    return np.asarray(result + comp, dtype=np.float64)
 
 
 def compensated_array_multiply(a: np.ndarray, b: np.ndarray) -> np.ndarray:

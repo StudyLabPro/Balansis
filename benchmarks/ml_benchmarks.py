@@ -1,8 +1,10 @@
 """
-ML Benchmarks for Balansis ACT Optimizers
+Experimental NumPy optimization comparison (not the production optimizer)
 
-Compares EternalOptimizer (ACT) vs Adam on standard optimization
-test functions: Rosenbrock and Rastrigin.
+Compares a normalized-gradient NumPy prototype with a NumPy Adam prototype.
+Neither class is balansis.ml.EternalOptimizer or torch.optim.Adam; their update
+rules differ from the production implementations. These experiments do not
+validate the production optimizers or establish an accuracy advantage.
 """
 
 import json
@@ -25,7 +27,7 @@ class _SimpleParam:
 
 
 class _NumpyEternalOptimizer:
-    """Pure-numpy EternalOptimizer for benchmarking without torch dependency."""
+    """Experimental normalized-gradient algorithm; not EternalOptimizer."""
 
     def __init__(
         self,
@@ -83,7 +85,7 @@ class _NumpyEternalOptimizer:
 
 
 class _NumpyAdamOptimizer:
-    """Pure-numpy Adam optimizer for fair comparison."""
+    """Experimental NumPy Adam implementation; not torch.optim.Adam."""
 
     def __init__(
         self,
@@ -151,7 +153,7 @@ def rastrigin(x: np.ndarray) -> Tuple[float, np.ndarray]:
 
 
 class MLBenchmark:
-    """Benchmarks comparing EternalOptimizer vs Adam on optimization problems."""
+    """Experiments comparing two NumPy algorithms on fixed optimization problems."""
 
     def __init__(self, max_steps: int = 2000, dim: int = 5):
         self.max_steps = max_steps
@@ -212,8 +214,8 @@ class MLBenchmark:
         return {
             "function": "rosenbrock",
             "dimension": self.dim,
-            "eternal_optimizer": eternal_result,
-            "adam_optimizer": adam_result,
+            "normalized_gradient_numpy": eternal_result,
+            "adam_numpy": adam_result,
         }
 
     def benchmark_rastrigin(self) -> Dict[str, Any]:
@@ -240,8 +242,8 @@ class MLBenchmark:
         return {
             "function": "rastrigin",
             "dimension": self.dim,
-            "eternal_optimizer": eternal_result,
-            "adam_optimizer": adam_result,
+            "normalized_gradient_numpy": eternal_result,
+            "adam_numpy": adam_result,
         }
 
     def benchmark_gradient_stability(self) -> Dict[str, Any]:
@@ -283,8 +285,8 @@ class MLBenchmark:
             "analysis": "gradient_stability",
             "dimension": self.dim,
             "max_steps": self.max_steps,
-            "eternal_optimizer": eternal_stability,
-            "adam_optimizer": adam_stability,
+            "normalized_gradient_numpy": eternal_stability,
+            "adam_numpy": adam_stability,
         }
 
     def run_all(self) -> Dict[str, Any]:
@@ -297,6 +299,7 @@ class MLBenchmark:
         stability_result = self.benchmark_gradient_stability()
 
         return {
+            "implementation_scope": "NumPy prototypes, not production optimizers",
             "rosenbrock": rosenbrock_result,
             "rastrigin": rastrigin_result,
             "gradient_stability": stability_result,
@@ -321,7 +324,7 @@ def main():
     for func_name in ["rosenbrock", "rastrigin"]:
         r = results[func_name]
         print(f"\n=== {func_name.upper()} ===")
-        for opt_name in ["eternal_optimizer", "adam_optimizer"]:
+        for opt_name in ["normalized_gradient_numpy", "adam_numpy"]:
             opt_r = r[opt_name]
             print(
                 f"  {opt_name}: final_value={opt_r['final_value']:.6e}, "

@@ -42,7 +42,7 @@ try:
             return AbsoluteValueDtype()
 
         def __len__(self) -> int:
-            return self._data.shape[0]
+            return len(self._data)
 
         @property
         def nbytes(self) -> int:

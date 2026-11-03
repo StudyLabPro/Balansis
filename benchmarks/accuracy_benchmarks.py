@@ -7,6 +7,7 @@ Accuracy Benchmarks for Balansis ACT vs Classical Methods
 
 import json
 import math
+import platform
 import statistics
 import time
 from decimal import Decimal, localcontext
@@ -84,8 +85,19 @@ class AccuracyBenchmark:
             return np.random.uniform(-1000, 1000, size).tolist()
 
     def float64_sum(self, data: List[float]) -> float:
-        """Обычное сложение float64."""
+        """Python builtin sum (improved float summation since Python 3.12).
+
+        The historical method key ``float64`` is retained for report consumers;
+        it does not mean an explicit left-to-right reduction.
+        """
         return sum(data)
+
+    def naive_sum(self, data: List[float]) -> float:
+        """Explicit left-to-right floating-point addition on every Python version."""
+        total = 0.0
+        for value in data:
+            total += value
+        return total
 
     def decimal_sum(self, data: List[float]) -> float:
         with localcontext() as context:
@@ -128,6 +140,9 @@ class AccuracyBenchmark:
         # Тестируем различные методы
         methods = {
             "float64": self.float64_sum,
+            "naive": self.naive_sum,
+            "math_fsum": math.fsum,
+            "numpy": lambda values: float(np.sum(values)),
             "decimal": self.decimal_sum,
             "kahan": self.kahan_sum,
             "act": self.act_sum,
@@ -135,8 +150,13 @@ class AccuracyBenchmark:
 
         results = {
             "scenario": scenario,
-            "size": size,
+            "size": len(data),
+            "requested_size": size,
             "reference_value": reference,
+            "reference_contract": "exact rational sum of represented floats, rounded once",
+            "python_version": platform.python_version(),
+            "numpy_version": np.__version__,
+            "method_labels": {"float64": "Python builtin sum", "naive": "left fold"},
             "methods": {},
         }
 
@@ -148,7 +168,9 @@ class AccuracyBenchmark:
 
                 absolute_error = abs(result - reference)
                 relative_error = (
-                    absolute_error / abs(reference) if reference != 0 else float("inf")
+                    absolute_error / abs(reference)
+                    if reference != 0
+                    else (0.0 if absolute_error == 0 else float("inf"))
                 )
 
                 results["methods"][method_name] = {
@@ -261,115 +283,74 @@ class AccuracyBenchmark:
         return analysis
 
     def generate_accuracy_report(self, results: Dict[str, List[Dict[str, Any]]]) -> str:
-        """Генерирует отчет по результатам тестов точности."""
-        report = []
-        report.append("# Отчет по точности вычислений Balansis ACT\n")
-        report.append("## Сравнение с классическими методами\n")
-
-        # Сводная таблица
-        report.append("### Сводная таблица результатов\n")
-        report.append(
-            "| Сценарий | Размер | Метод | Абсолютная ошибка | Относительная ошибка | Время (мс) |"
-        )
-        report.append(
-            "|----------|--------|-------|-------------------|---------------------|------------|"
-        )
-
+        """Report measured errors, including ties and failures without ranking claims."""
+        report = [
+            "# Balansis summation accuracy",
+            "",
+            "Errors are measured against the correctly rounded exact rational sum "
+            "of the represented input floats. Zero error means a match to that "
+            "rounded reference, not exact real arithmetic.",
+            "",
+            "The legacy key `float64` means Python builtin `sum`; Python 3.12 "
+            "improved its float summation. `naive` is an explicit left fold. "
+            "Timings include each method's input conversion, when required.",
+            "",
+            "| Scenario | Size | Method | Absolute error | Relative error | Time (ms) |",
+            "|---|---:|---|---:|---:|---:|",
+        ]
+        matches: Dict[str, int] = {}
+        counts: Dict[str, int] = {}
+        failures = []
+        versions = set()
         for scenario, scenario_results in results.items():
             for test_result in scenario_results:
                 size = test_result["size"]
-                for method_name, method_result in test_result["methods"].items():
-                    if "error" not in method_result:
-                        abs_err = f"{method_result['absolute_error']:.2e}"
-                        rel_err = f"{method_result['relative_error']:.2e}"
-                        time_ms = f"{method_result['execution_time']*1000:.2f}"
-                        report.append(
-                            f"| {scenario} | {size} | {method_name} | {abs_err} | {rel_err} | {time_ms} |"
-                        )
-
-        # Анализ по сценариям
-        report.append("\n### Детальный анализ по сценариям\n")
-
-        for scenario, scenario_results in results.items():
-            report.append(f"#### {scenario.replace('_', ' ').title()}\n")
-
-            # Находим лучший метод для каждого размера
-            for test_result in scenario_results:
-                size = test_result["size"]
-                best_method = min(
-                    test_result["methods"].items(),
-                    key=lambda x: (
-                        x[1]["absolute_error"] if "error" not in x[1] else float("inf")
-                    ),
+                versions.add(
+                    (
+                        test_result.get("python_version", "unknown"),
+                        test_result.get("numpy_version", "unknown"),
+                    )
                 )
-
-                report.append(
-                    f"**Размер {size}:** Лучший метод - {best_method[0]} "
-                    f"(абс. ошибка: {best_method[1]['absolute_error']:.2e})"
-                )
-
-                # Сравнение ACT с другими методами
-                if (
-                    "act" in test_result["methods"]
-                    and "error" not in test_result["methods"]["act"]
-                ):
-                    act_error = test_result["methods"]["act"]["absolute_error"]
-                    float64_error = test_result["methods"]["float64"]["absolute_error"]
-
-                    if act_error < float64_error:
-                        improvement = (
-                            float64_error / act_error if act_error > 0 else float("inf")
+                for name, value in test_result["methods"].items():
+                    counts[name] = counts.get(name, 0) + 1
+                    matches.setdefault(name, 0)
+                    label = test_result.get("method_labels", {}).get(name, name)
+                    if "error" in value:
+                        failures.append(
+                            f"{scenario}, size {size}, {label}: {value['error']}"
                         )
-                        report.append(
-                            f"  - ACT улучшение над float64: {improvement:.1f}x"
-                        )
-                    else:
-                        degradation = (
-                            act_error / float64_error
-                            if float64_error > 0
-                            else float("inf")
-                        )
-                        report.append(f"  - ACT хуже float64 в {degradation:.1f}x")
-
-                report.append("")
-
-        # Общие выводы
-        report.append("### Общие выводы\n")
-
-        # Подсчет побед каждого метода
-        method_wins = {"float64": 0, "decimal": 0, "kahan": 0, "act": 0}
-        total_tests = 0
-
-        for scenario_results in results.values():
-            for test_result in scenario_results:
-                total_tests += 1
-                best_method = min(
-                    test_result["methods"].items(),
-                    key=lambda x: (
-                        x[1]["absolute_error"] if "error" not in x[1] else float("inf")
-                    ),
-                )
-                method_wins[best_method[0]] += 1
-
-        report.append("**Статистика побед по методам:**")
-        for method, wins in method_wins.items():
-            percentage = (wins / total_tests) * 100
-            report.append(f"- {method}: {wins}/{total_tests} ({percentage:.1f}%)")
-
-        report.append(f"\n**Рекомендации:**")
-        report.append(
-            "- ACT показывает наилучшие результаты в сценариях с катастрофическим сокращением"
+                        continue
+                    if value["absolute_error"] == 0.0:
+                        matches[name] += 1
+                    report.append(
+                        f"| {scenario} | {size} | {label} | "
+                        f"{value['absolute_error']:.2e} | {value['relative_error']:.2e} | "
+                        f"{value['execution_time'] * 1000:.3f} |"
+                    )
+        report.extend(
+            [
+                "",
+                "## Matches to the rounded reference",
+                "",
+                "Ties count for every matching method; they do not establish superiority.",
+            ]
         )
-        report.append(
-            "- Для общих вычислений Kahan summation остается конкурентоспособным"
+        for name in counts:
+            label = "Python builtin sum" if name == "float64" else name
+            report.append(f"- {label}: {matches[name]}/{counts[name]}")
+        report.extend(["", "## Environment", ""])
+        for python_version, numpy_version in sorted(versions):
+            report.append(f"- Python {python_version}; NumPy {numpy_version}")
+        if failures:
+            report.extend(["", "## Failed measurements", "", *failures])
+        report.extend(
+            [
+                "",
+                "Choose methods using accuracy and timing on your workload. "
+                "These measurements do not establish universal speedups, "
+                "a fixed accuracy multiplier, or superiority over math.fsum.",
+            ]
         )
-        report.append(
-            "- Decimal обеспечивает высокую точность, но за счет производительности"
-        )
-        report.append(
-            "- ACT особенно эффективен при работе с данными разных порядков величин"
-        )
-
         return "\n".join(report)
 
     def to_json(self, results: Dict[str, List[Dict[str, Any]]]) -> str:
@@ -377,30 +358,34 @@ class AccuracyBenchmark:
         return json.dumps(results, indent=2, default=str)
 
     def check_stability_threshold(
-        self, results: Dict[str, List[Dict[str, Any]]], threshold: float = 10.0
+        self, results: Dict[str, List[Dict[str, Any]]], threshold: float = 1.0
     ) -> bool:
-        """Проверяет, что ACT stability ratio превышает порог vs IEEE 754.
+        """Compare measured errors to builtin sum; ties are ratio 1, never infinity.
 
-        Returns:
-            True если все сценарии проходят проверку.
+        This optional comparison is not a correctness or CI acceptance gate.
+        Use exact-reference absolute errors for regression acceptance instead.
         """
-        passed = True
-        for scenario, scenario_results in results.items():
+        if not math.isfinite(threshold) or threshold <= 0:
+            raise ValueError("threshold must be finite and positive")
+        for scenario_results in results.values():
             for test_result in scenario_results:
-                methods = test_result.get("methods", {})
-                act_data = methods.get("act", {})
-                f64_data = methods.get("float64", {})
-                act_err = act_data.get("absolute_error", float("inf"))
-                f64_err = f64_data.get("absolute_error", float("inf"))
-                if act_err > 0 and f64_err != float("inf"):
-                    ratio = f64_err / act_err
-                    if ratio < threshold:
-                        print(
-                            f"  WARN: {scenario} size={test_result['size']}: "
-                            f"stability_ratio={ratio:.2f} < {threshold}"
-                        )
-                        passed = False
-        return passed
+                methods = test_result["methods"]
+                act = methods["act"]
+                builtin = methods["float64"]
+                if "error" in act or "error" in builtin:
+                    return False
+                act_error = act["absolute_error"]
+                builtin_error = builtin["absolute_error"]
+                if not (math.isfinite(act_error) and math.isfinite(builtin_error)):
+                    return False
+                ratio = (
+                    1.0
+                    if act_error == builtin_error
+                    else float("inf") if act_error == 0.0 else builtin_error / act_error
+                )
+                if ratio < threshold:
+                    return False
+        return True
 
 
 def main():

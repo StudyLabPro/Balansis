@@ -116,6 +116,7 @@ def evaluate(values, kernels):
         "native_kernel": lambda: kernels.neumaier_sum(values)[0],
         "math_fsum_array": lambda: math.fsum(values),
         "math_fsum_prebuilt_list": lambda: math.fsum(floats),
+        "builtin_sum_prebuilt_list": lambda: sum(floats),
         "numpy_sum": lambda: float(np.sum(values)),
     }
     timing = measure(methods)

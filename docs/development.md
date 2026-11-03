@@ -1,7 +1,7 @@
 # Development and verification
 
 ```bash
-python -m pip install -e . pytest pytest-cov mypy build twine
+python -m pip install -e '.[torch]' 'pytest>=9.1,<10' pytest-cov mypy build twine
 python -m pip install ./native
 python -m pytest tests/
 python -m mypy balansis --follow-imports=silent
@@ -14,6 +14,18 @@ python -m build
 python -m twine check dist/*
 python scripts/validate_distributions.py
 ```
+
+The type check imports PyTorch's types, so the command above installs the
+`torch` extra. To exercise every optional integration test rather than receive
+dependency-related skips, also install `'.[plot,pandas,arrow,benchmark]'` before
+running the suite. CPU-only PyTorch is sufficient. The notebook validator runs
+code cells directly and does not need a running Jupyter server.
+
+The manual compatibility workflow covers CPython 3.10 through 3.15 and both
+supported NumPy major versions. It also checks installation, the native kernels
+and executable examples. Dependency metadata selects appropriate minimum
+versions for each interpreter; this does not promise wheels for every optional
+integration on every operating system.
 
 TNSIM tests run with `python -m pytest tnsim/tests`. Set
 `TNSIM_TEST_DATABASE_URL` to an isolated PostgreSQL database for API integration

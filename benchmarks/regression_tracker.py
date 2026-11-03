@@ -11,11 +11,16 @@ Usage:
 
 import argparse
 import json
+import math
+import platform
 import os
 import sys
 import time
 from typing import Any, Dict
 
+import numpy as np
+
+from balansis import __version__
 from benchmarks.accuracy_benchmarks import AccuracyBenchmark
 from benchmarks.linalg_benchmarks import LinalgBenchmark
 
@@ -45,29 +50,18 @@ def run_accuracy_benchmarks() -> Dict[str, float]:
 
     metrics: Dict[str, float] = {}
 
-    # Catastrophic cancellation scenario
-    result = bench.run_accuracy_test(1000, "catastrophic_cancellation")
-    act_err = result["methods"]["act"]["absolute_error"]
-    f64_err = result["methods"]["float64"]["absolute_error"]
-    metrics["catastrophic_cancellation_stability_ratio"] = (
-        f64_err / act_err if act_err > 0 else float("inf")
-    )
-
-    # Catastrophic near-zero scenario
-    result_nz = bench.run_accuracy_test(1000, "catastrophic_near_zero")
-    act_err_nz = result_nz["methods"]["act"]["absolute_error"]
-    f64_err_nz = result_nz["methods"]["float64"]["absolute_error"]
-    metrics["catastrophic_near_zero_stability_ratio"] = (
-        f64_err_nz / act_err_nz if act_err_nz > 0 else float("inf")
-    )
-
-    # Ill-conditioned scenario
-    result_ic = bench.run_accuracy_test(100, "ill_conditioned_matrix")
-    act_err_ic = result_ic["methods"]["act"]["absolute_error"]
-    f64_err_ic = result_ic["methods"]["float64"]["absolute_error"]
-    metrics["ill_conditioned_stability_ratio"] = (
-        f64_err_ic / act_err_ic if act_err_ic > 0 else float("inf")
-    )
+    for scenario, size in (
+        ("catastrophic_cancellation", 1000),
+        ("catastrophic_near_zero", 1000),
+        ("ill_conditioned_matrix", 100),
+    ):
+        result = bench.run_accuracy_test(size, scenario)
+        act = result["methods"]["act"]
+        if "error" in act:
+            raise RuntimeError(
+                f"Accuracy measurement failed: {scenario}: {act['error']}"
+            )
+        metrics[f"{scenario}_absolute_error_act"] = act["absolute_error"]
 
     return metrics
 
@@ -111,38 +105,31 @@ def compare_metrics(
     For stability_ratio metrics, higher is better (regression = decrease).
     For error metrics, lower is better (regression = increase).
     """
+    if not math.isfinite(threshold) or threshold < 0:
+        raise ValueError("threshold must be finite and nonnegative")
     regressions = []
-
-    for key, current_val in current.items():
-        if key not in baseline:
+    for key in sorted(current.keys() | baseline.keys()):
+        if key not in current or key not in baseline:
+            regressions.append(f"MISSING METRIC: {key} in current result or baseline")
             continue
-
-        baseline_val = baseline[key]
-
-        if baseline_val == 0 or not all(
-            map(
-                lambda x: x != float("inf") and x != float("-inf"),
-                [current_val, baseline_val],
+        current_val, baseline_val = current[key], baseline[key]
+        if not math.isfinite(current_val) or not math.isfinite(baseline_val):
+            regressions.append(
+                f"INVALID METRIC: {key}: {baseline_val} -> {current_val}"
             )
-        ):
             continue
-
+        if current_val < 0 or baseline_val < 0:
+            regressions.append(f"INVALID METRIC: {key}: negative error or ratio")
+            continue
         if "stability_ratio" in key:
-            # Higher is better — regression if current is lower
-            if current_val < baseline_val * (1 - threshold):
-                pct = (1 - current_val / baseline_val) * 100
-                regressions.append(
-                    f"REGRESSION: {key}: {baseline_val:.4g} -> {current_val:.4g} "
-                    f"({pct:.1f}% decrease)"
-                )
+            regressed = current_val < baseline_val * (1 - threshold)
         else:
-            # Lower is better — regression if current is higher
-            if current_val > baseline_val * (1 + threshold):
-                pct = (current_val / baseline_val - 1) * 100
-                regressions.append(
-                    f"REGRESSION: {key}: {baseline_val:.4g} -> {current_val:.4g} "
-                    f"({pct:.1f}% increase)"
-                )
+            # Includes zero -> positive error; a zero baseline is not skipped.
+            regressed = current_val > baseline_val * (1 + threshold)
+        if regressed:
+            regressions.append(
+                f"REGRESSION: {key}: {baseline_val:.6g} -> {current_val:.6g}"
+            )
 
     return regressions
 
@@ -179,7 +166,11 @@ class RegressionTracker:
 
         if update:
             new_baselines = {
-                "version": "1.1.0",
+                "schema_version": 2,
+                "baseline_kind": "measured",
+                "version": __version__,
+                "python_version": platform.python_version(),
+                "numpy_version": np.__version__,
                 "timestamp": time.strftime("%Y-%m-%d"),
                 "accuracy": accuracy_metrics,
                 "linalg": linalg_metrics,
@@ -192,34 +183,31 @@ class RegressionTracker:
             print(
                 "\nNo baselines found. Run with --update to create initial baselines."
             )
-            return 0
+            return 1
+
+        if baselines.get("schema_version") != 2:
+            print(
+                "Baseline schema is obsolete; review new exact-reference metrics "
+                "before running --update."
+            )
+            return 1
 
         # Compare
         all_regressions = []
         for category in ["accuracy", "linalg"]:
-            if category in baselines and category in current:
-                regressions = compare_metrics(current[category], baselines[category])
-                all_regressions.extend(regressions)
-
-        # Check stability ratio threshold
-        stability_failures = []
-        for key, val in accuracy_metrics.items():
-            if "stability_ratio" in key and val < 10.0:
-                stability_failures.append(
-                    f"STABILITY FAILURE: {key} = {val:.2f} (required >= 10.0)"
-                )
+            regressions = compare_metrics(
+                current[category], baselines.get(category, {})
+            )
+            all_regressions.extend(regressions)
 
         print("\n--- Comparison Results ---")
-        if not all_regressions and not stability_failures:
+        if not all_regressions:
             print("  All metrics within acceptable range.")
             return 0
 
         for r in all_regressions:
             print(f"  {r}")
-        for s in stability_failures:
-            print(f"  {s}")
-
-        total_failures = len(all_regressions) + len(stability_failures)
+        total_failures = len(all_regressions)
         print(f"\n  {total_failures} failure(s) detected.")
         return 1
 
