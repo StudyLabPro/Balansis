@@ -19,16 +19,26 @@ plus the absolute correction divided by `COMPENSATION_THRESHOLD`. `sum_array`
 provides the array entry point for this calculation. `use_compensation=False`
 selects sequential ordinary addition.
 
-`Operations.compensated_add` retains a near-cancellation residual for large
-operands and maps other nonzero results below `1e-15` to zero.
-`compensated_multiply` maps products below `1e-15` to zero and saturates products
-above `1e100`. Its second return value records the applied compensation.
-`compensated_divide` constructs a ratio and rejects a zero denominator.
+`Operations.compensated_add`, `compensated_multiply`, `compensated_power` and
+`compensated_exp` return the binary64 result of the operation on the
+represented operands: tiny results are kept and a result that overflows
+binary64 raises `OverflowError`. A negative base with a non-integer exponent
+raises `ValueError`. The second return value is a diagnostic; it never changes
+the value. `range_policy=RangePolicy.LEGACY` restores the pre-1.3 rules on
+request: nonzero results below `1e-15` become zero and results above `1e100`
+saturate there. `compensated_divide` constructs a ratio and rejects a zero
+denominator.
 
-`Compensator` applies the configured stability, balance and overflow policies
-and records operations in a bounded history. `CompensationStrategy` selects
-thresholds; `get_compensation_summary()` and `get_singular_telemetry()` expose
-records. The record timestamp is the operation counter.
+`Compensator` detects stability, balance, overflow and singularity needs and
+records them in a bounded history, but by default computes on the original
+operands: `1 + (-(1 - 1e-13))` is `1.000310945187266e-13` and `1e200 + 1e200`
+is `2e200`. Division by zero raises `ValueError` after the singularity is
+recorded. `CompensationStrategy(range_policy="legacy")` restores the old
+operand rewrites (averaging of near-opposite operands, flushing below
+`stability_threshold`, clamping at `overflow_threshold`, substituting a zero
+denominator, dropping zero results in `compensate_array`).
+`get_compensation_summary()` and `get_singular_telemetry()` expose records. The
+record timestamp is the operation counter.
 
 ## Singular states
 

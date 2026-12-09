@@ -10,7 +10,8 @@ class CompensatedSum:
 
 ```python
 class StableSoftmax:
-    ...
+    def __init__(self, dim: int=-1) -> None:
+        ...
 ```
 
 ```python
