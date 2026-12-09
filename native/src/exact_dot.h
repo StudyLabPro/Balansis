@@ -6,9 +6,26 @@
 
 /* Finite native binary64 buffers, n elements each, unaligned storage allowed.
  * Exact accumulation followed by round-to-nearest-even. Returns NONFINITE for
- * nonfinite inputs, OVERFLOW only when the rounded final value overflows. */
+ * nonfinite inputs, OVERFLOW only when the rounded final value overflows.
+ * Exact zero is +0.0. The primary kernel is the binned v2 kernel where the
+ * compiler provides 128-bit integers, otherwise the v1 reference kernel.
+ * Reentrant and thread-safe (per-thread scratch). */
 enum balansis_sum_status balansis_exact_dot(
     const void *left, const void *right, size_t n, double *result);
+
+/* Exact sum of n binary64 values rounded once; same contract as above. */
+enum balansis_sum_status balansis_exact_sum(
+    const void *data, size_t n, double *result);
+
+/* Reference kernels (v1): one long-accumulator update per element. Same
+ * results and statuses as the primary kernels; kept as differential oracle. */
+enum balansis_sum_status balansis_exact_dot_v1(
+    const void *left, const void *right, size_t n, double *result);
+enum balansis_sum_status balansis_exact_sum_v1(
+    const void *data, size_t n, double *result);
+
+/* Name of the primary exact kernel: "v2" (binned) or "v1". */
+const char *balansis_exact_kernel_name(void);
 
 /* One input pass for (dot(a,a), dot(b,b), dot(a,b)). Each result is rounded
  * independently, once. Outputs are valid only on BALANSIS_SUM_OK. */

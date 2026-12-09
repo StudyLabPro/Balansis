@@ -225,6 +225,11 @@ def _sum_rows(rows: NDArray[np.float64], use_native: bool) -> NDArray[np.float64
         return out
     if not np.isfinite(rows).all():
         raise ValueError("exact_sum requires finite values")
+    kernel = getattr(_kernels, "exact_sum", None) if use_native else None
+    if kernel is not None:
+        for index in range(count):
+            out[index] = kernel(rows[index])
+        return out
     ones = np.ones(width, dtype=np.float64)
     for index in range(count):
         if use_native and _kernels is not None:

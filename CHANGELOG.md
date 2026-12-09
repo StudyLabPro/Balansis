@@ -22,9 +22,18 @@
   NumPy arrays and 1-D/2-D tensors instead of returning `np.matmul`,
   `torch.matmul` or `torch.softmax`. `linalg.matmul` uses exact dot products.
 
+- `balansis-kernels` 0.4.0: the exact dot product uses the binned v2 kernel
+  (128-bit bins by exponent and sign, folded into the long accumulator every
+  2^22 elements). On a shared host it measured 2.0-3.0 ns per element against
+  6.5 ns for v1 at n = 1e5; 4.2 million differential cases agree with v1 bit
+  for bit. Calls on 2048 or more elements release the GIL.
+
 ### Added
 
 - `exact_sum(values, axis=None)` and `exact_matmul(a, b)` in `balansis.array`.
+- Native `exact_sum`, the v1 reference entry points `exact_dot_v1` and
+  `exact_sum_v1`, the `EXACT_KERNEL` name and the differential C harness
+  `native/tests/test_exact_dot_v2.c`.
 - `compensated_sum`, `compensated_sum_c`, `compensated_axis_sum` and
   `compensated_matmul` in `balansis.numpy_integration`.
 - `RangePolicy` (`STRICT`, `LEGACY`) for `Operations` and `CompensationStrategy`.
