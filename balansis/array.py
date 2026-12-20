@@ -8,6 +8,7 @@ from typing import Literal
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from balansis.core._eft import two_sum
 from balansis.core.absolute import AbsoluteValue
 from balansis.core.operations import Operations
 
@@ -33,6 +34,42 @@ def native_dot_available() -> bool:
 def native_gram_available() -> bool:
     """Whether the extension supports the fused three-product kernel."""
     return native_available() and callable(getattr(_kernels, "gram_pair", None))
+
+
+def pairwise_differences(
+    values: ArrayLike,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return the rounded differences x[j] - x[i] and their signed residuals.
+
+    Each pair of entries represents the exact difference of the two binary64
+    inputs. Keep the residual separate for threshold tests. Converting the
+    inputs to binary64 may already have rounded them. Both matrices require
+    quadratic space. Nonfinite inputs raise ValueError and a difference
+    outside the finite rounding range raises OverflowError.
+    """
+    array = np.asarray(values)
+    if array.ndim != 1:
+        raise ValueError("pairwise_differences requires a one-dimensional array")
+    if array.dtype.kind not in "iuf":
+        raise TypeError("pairwise_differences requires real numeric values")
+    offsets = np.asarray(array, dtype=np.float64)
+    if not np.isfinite(offsets).all():
+        raise ValueError("pairwise_differences requires finite values")
+
+    high = np.zeros((offsets.size, offsets.size), dtype=np.float64)
+    low = np.zeros_like(high)
+    for i, start in enumerate(offsets):
+        for j in range(i + 1, offsets.size):
+            a, b = float(offsets[j]), -float(start)
+            # Keep TwoSum's intermediate subtraction in range near DBL_MAX.
+            if abs(a) < abs(b):
+                a, b = b, a
+            delta, error = two_sum(a, b)
+            if not math.isfinite(delta):
+                raise OverflowError("pairwise difference exceeds binary64 range")
+            high[i, j], high[j, i] = delta, -delta
+            low[i, j], low[j, i] = error, -error
+    return high, low
 
 
 def gram_pair(
@@ -192,3 +229,134 @@ def sum_array(
         AbsoluteValue.from_float(result),
         abs(correction) / Operations.COMPENSATION_THRESHOLD,
     )
+
+
+def _check_backend(backend: str, available: bool, what: str) -> bool:
+    if backend not in ("auto", "python", "native"):
+        raise ValueError("backend must be 'auto', 'python', or 'native'")
+    if backend == "native" and not available:
+        raise RuntimeError(
+            f"native {what} backend unavailable; install ./native from source"
+        )
+    return backend != "python" and available
+
+
+def _real_float64(values: ArrayLike, name: str) -> NDArray[np.float64]:
+    array = np.asarray(values)
+    if array.dtype.kind not in "biuf":
+        raise TypeError(f"{name} requires real numeric values")
+    return array.astype(np.float64, copy=False)
+
+
+def _lanes(shape: tuple[int, ...]) -> int:
+    """Number of 1-D lanes along the last axis (well defined for empty shapes)."""
+    return math.prod(shape[:-1])
+
+
+def _sum_rows(rows: NDArray[np.float64], use_native: bool) -> NDArray[np.float64]:
+    """Correctly rounded sum of each row of a C-contiguous 2-D float64 array."""
+    count, width = rows.shape
+    out = np.empty(count, dtype=np.float64)
+    if width == 0:
+        out.fill(0.0)
+        return out
+    if not np.isfinite(rows).all():
+        raise ValueError("exact_sum requires finite values")
+    ones = np.ones(width, dtype=np.float64)
+    for index in range(count):
+        if use_native and _kernels is not None:
+            out[index] = _kernels.exact_dot(rows[index], ones)
+        else:
+            out[index] = _python_dot(rows[index], ones)
+    return out
+
+
+def exact_sum(
+    values: ArrayLike,
+    *,
+    axis: int | None = None,
+    backend: Literal["auto", "python", "native"] = "auto",
+) -> float | NDArray[np.float64]:
+    """Exact sum of float64 values, rounded once to nearest-even.
+
+    ``axis=None`` sums all elements and returns a float; an integer axis
+    returns an array with that axis removed. The result is the correctly
+    rounded value of the exact sum, independent of order. An empty sum is
+    +0.0; an exact zero is +0.0. NaN/infinity raise ValueError and a rounded
+    result outside binary64 raises OverflowError, even if partial sums would
+    have overflowed in a naive loop only. Conversion to float64 may round
+    integer inputs first.
+    """
+    use_native = _check_backend(backend, native_dot_available(), "dot")
+    array = _real_float64(values, "exact_sum")
+    if axis is None:
+        rows = np.ascontiguousarray(array.reshape(1, -1))
+        return float(_sum_rows(rows, use_native)[0])
+    moved = np.moveaxis(array, axis, -1)
+    rows = np.ascontiguousarray(moved.reshape(_lanes(moved.shape), moved.shape[-1]))
+    return _sum_rows(rows, use_native).reshape(moved.shape[:-1])
+
+
+def _matmul_2d(
+    left: NDArray[np.float64], right: NDArray[np.float64], use_native: bool
+) -> NDArray[np.float64]:
+    rows, inner = left.shape
+    cols = right.shape[1]
+    out = np.zeros((rows, cols), dtype=np.float64)
+    if inner == 0 or rows == 0 or cols == 0:
+        return out
+    if not np.isfinite(left).all() or not np.isfinite(right).all():
+        raise ValueError("exact_matmul requires finite values")
+    lhs = np.ascontiguousarray(left)
+    rhs_t = np.ascontiguousarray(right.T)
+    for i in range(rows):
+        for j in range(cols):
+            if use_native and _kernels is not None:
+                out[i, j] = _kernels.exact_dot(lhs[i], rhs_t[j])
+            else:
+                out[i, j] = _python_dot(lhs[i], rhs_t[j])
+    return out
+
+
+def exact_matmul(
+    a: ArrayLike,
+    b: ArrayLike,
+    *,
+    backend: Literal["auto", "python", "native"] = "auto",
+) -> NDArray[np.float64]:
+    """Matrix product whose every entry is an exact dot product rounded once.
+
+    Shapes follow ``numpy.matmul``: 1-D operands are promoted and the promoted
+    axis removed, leading dimensions broadcast. Each output entry equals
+    ``dot_array`` of the corresponding row and column, so it is the correctly
+    rounded value of the exact sum of products. NaN/infinity raise ValueError;
+    an entry whose rounded value overflows raises OverflowError. The cost is
+    that of m*p exact dot products of length k, not of a BLAS GEMM.
+    """
+    use_native = _check_backend(backend, native_dot_available(), "dot")
+    left = _real_float64(a, "exact_matmul")
+    right = _real_float64(b, "exact_matmul")
+    if left.ndim == 0 or right.ndim == 0:
+        raise ValueError("exact_matmul does not accept scalars; use multiplication")
+    squeeze_left = left.ndim == 1
+    squeeze_right = right.ndim == 1
+    if squeeze_left:
+        left = left[np.newaxis, :]
+    if squeeze_right:
+        right = right[:, np.newaxis]
+    if left.shape[-1] != right.shape[-2]:
+        raise ValueError(
+            f"exact_matmul: inner dimensions differ ({left.shape[-1]} != "
+            f"{right.shape[-2]})"
+        )
+    batch = np.broadcast_shapes(left.shape[:-2], right.shape[:-2])
+    left_b = np.broadcast_to(left, batch + left.shape[-2:])
+    right_b = np.broadcast_to(right, batch + right.shape[-2:])
+    out = np.empty(batch + (left.shape[-2], right.shape[-1]), dtype=np.float64)
+    for index in np.ndindex(*batch):
+        out[index] = _matmul_2d(left_b[index], right_b[index], use_native)
+    if squeeze_right:
+        out = out[..., 0]
+    if squeeze_left:
+        out = out[..., 0, :] if not squeeze_right else out[..., 0]
+    return out

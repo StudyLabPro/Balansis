@@ -9,19 +9,21 @@
 # For commercial licensing: andrew@xteam.pro
 """ACT-compensated GEMM (general matrix multiply).
 
-``matmul`` multiplies two matrices whose entries are :class:`AbsoluteValue`,
-accumulating each output entry with :meth:`Operations.compensated_multiply`
-and Neumaier (improved Kahan-Babuška) summation. The result is returned
-together with a scalar compensation factor that aggregates the worst-case
-per-cell compensation observed during the computation.
+``matmul`` multiplies two matrices whose entries are :class:`AbsoluteValue`.
+With compensation (the default) every output entry is the exact dot product of
+a row and a column rounded once to binary64 (:func:`balansis.array.exact_matmul`),
+so products that underflow or overflow individually keep their contribution.
+Without compensation it is the naive left-to-right float loop, kept as the
+uncompensated reference. Neither path flushes, saturates or rescales values.
 """
 
 from __future__ import annotations
 
 from typing import List, Tuple
 
+import numpy as np
+
 from balansis.core.absolute import AbsoluteValue
-from balansis.core.operations import Operations
 
 Matrix = List[List[AbsoluteValue]]
 
@@ -36,68 +38,66 @@ def _validate_rectangular(name: str, mat: Matrix) -> int:
     return width
 
 
+def _to_float_matrix(mat: Matrix, width: int) -> np.ndarray:
+    out = np.empty((len(mat), width), dtype=np.float64)
+    for i, row in enumerate(mat):
+        for j, value in enumerate(row):
+            out[i, j] = value.to_float()
+    return out
+
+
 def matmul(
     a: Matrix,
     b: Matrix,
     use_compensation: bool = True,
 ) -> Tuple[Matrix, float]:
-    """Compute C = A · B with ACT-compensated arithmetic.
+    """Compute C = A · B for AbsoluteValue matrices.
 
     Args:
         a: Left operand, list of rows of AbsoluteValue (shape m×k).
         b: Right operand, list of rows of AbsoluteValue (shape k×n).
-        use_compensation: When True (default), accumulate each row inner
-            product with Neumaier compensation; otherwise use a plain
-            running sum.
+        use_compensation: When True (default), every entry is the correctly
+            rounded exact dot product; otherwise a plain running float sum.
 
     Returns:
-        ``(C, total_compensation)`` where ``C`` is the m×n product matrix
-        (entries are :class:`AbsoluteValue`) and ``total_compensation`` is
-        the maximum per-cell compensation factor observed (≥ 1.0 for
-        non-empty inputs).
+        ``(C, total_compensation)``. ``C`` is the m×n product (entries are
+        :class:`AbsoluteValue`). ``total_compensation`` is 1.0: no operand or
+        result is rescaled, and the value carries no further diagnostic.
 
     Raises:
         ValueError: For inconsistent matrix shapes or mismatched inner
             dimensions.
+        OverflowError: If an entry's rounded value overflows binary64 (with
+            compensation) or a running sum overflows (without).
     """
     if not a and not b:
         return [], 1.0
     if not a or not b:
         raise ValueError("Both matrices must be non-empty for matrix multiplication")
 
-    m = len(a)
     a_cols = _validate_rectangular("a", a)
     if len(b) != a_cols:
         raise ValueError("Inner dimensions must match")
     n = _validate_rectangular("b", b)
 
-    result: Matrix = []
-    overall_compensation = 1.0
+    left = _to_float_matrix(a, a_cols)
+    right = _to_float_matrix(b, n)
+    if use_compensation:
+        from balansis.array import exact_matmul
 
-    for i in range(m):
-        row_res: List[AbsoluteValue] = []
-        for j in range(n):
-            total = 0.0
-            compensation_sum = 0.0
-            cell_compensation = 1.0
-            for k in range(a_cols):
-                prod, prod_comp = Operations.compensated_multiply(a[i][k], b[k][j])
-                if prod_comp > cell_compensation:
-                    cell_compensation = prod_comp
-                v = prod.to_float()
-                if use_compensation:
-                    t = total + v
-                    if abs(total) >= abs(v):
-                        compensation_sum += (total - t) + v
-                    else:
-                        compensation_sum += (v - t) + total
-                    total = t
-                else:
-                    total = total + v
-            corrected = total + compensation_sum if use_compensation else total
-            row_res.append(AbsoluteValue.from_float(corrected))
-            if cell_compensation > overall_compensation:
-                overall_compensation = cell_compensation
-        result.append(row_res)
+        product = exact_matmul(left, right)
+    else:
+        product = np.empty((left.shape[0], n), dtype=np.float64)
+        for i in range(left.shape[0]):
+            for j in range(n):
+                total = 0.0
+                for k in range(a_cols):
+                    total += float(left[i, k]) * float(right[k, j])
+                product[i, j] = total
+        if not np.isfinite(product).all():
+            raise OverflowError("uncompensated matmul overflowed binary64")
 
-    return result, overall_compensation
+    result: Matrix = [
+        [AbsoluteValue.from_float(float(value)) for value in row] for row in product
+    ]
+    return result, 1.0

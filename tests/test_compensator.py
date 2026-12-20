@@ -12,7 +12,7 @@ import pytest
 from balansis import ACT_COMPENSATION_FACTOR, ACT_EPSILON
 from balansis.core.absolute import AbsoluteValue
 from balansis.core.eternity import EternalRatio, SingularPolicy
-from balansis.core.operations import Operations
+from balansis.core.operations import Operations, RangePolicy
 from balansis.logic.compensator import (
     CompensationRecord,
     CompensationStrategy,
@@ -282,10 +282,15 @@ class TestCompensator:
         assert isinstance(result, EternalRatio)
         assert not math.isinf(result.numerical_value())
 
-        # Division by Absolute should be handled
+        # Division by Absolute raises by default (no silent substitution) ...
         absolute_denom = AbsoluteValue.absolute()
-        result = self.compensator.compensate_division(numerator, absolute_denom)
+        with pytest.raises(ValueError, match="Cannot divide by Absolute"):
+            self.compensator.compensate_division(numerator, absolute_denom)
+        # ... and substitutes stability_threshold only under the LEGACY policy.
+        legacy = Compensator(CompensationStrategy(range_policy=RangePolicy.LEGACY))
+        result = legacy.compensate_division(numerator, absolute_denom)
         assert isinstance(result, EternalRatio)
+        assert result.numerical_value() == 12.0 / legacy.strategy.stability_threshold
 
     def test_compensate_power(self):
         """Test compensated power operation."""
@@ -537,7 +542,7 @@ class TestCompensationEdgeCases:
         """Test division singularity compensation path (line 393)."""
         from balansis.core.eternity import EternalRatio
 
-        compensator = Compensator()
+        compensator = Compensator(CompensationStrategy(range_policy=RangePolicy.LEGACY))
         numerator = AbsoluteValue(magnitude=5.0, direction=1)
         denominator = (
             AbsoluteValue.absolute()
@@ -724,7 +729,7 @@ class TestCompensationEdgeCases:
 
     def test_compensate_division_singularity_handling(self):
         """Test division compensation with singularity handling."""
-        compensator = Compensator()
+        compensator = Compensator(CompensationStrategy(range_policy=RangePolicy.LEGACY))
 
         # Test division by absolute (singularity)
         numerator = AbsoluteValue(magnitude=5.0, direction=1)
@@ -821,7 +826,7 @@ class TestCompensationEdgeCases:
 
     def test_compensate_division_singularity_compensation(self):
         """Test division singularity compensation - line 393."""
-        compensator = Compensator()
+        compensator = Compensator(CompensationStrategy(range_policy=RangePolicy.LEGACY))
 
         # Test division by absolute - line 393
         numerator = AbsoluteValue(magnitude=1.0, direction=1)
@@ -1004,12 +1009,9 @@ class TestCompensationEdgeCases:
         numerator = AbsoluteValue(magnitude=1.0, direction=1)
         denominator = AbsoluteValue.absolute()
 
-        result = compensator.compensate_division(numerator, denominator)
-
-        # Line 393: Handle singularity compensation
-        from balansis.core.eternity import EternalRatio
-
-        assert isinstance(result, EternalRatio)
+        # STRICT (default): the singularity is recorded, then reported.
+        with pytest.raises(ValueError, match="Cannot divide by Absolute"):
+            compensator.compensate_division(numerator, denominator)
         assert len(compensator.history) > 0
         assert compensator.history[-1].compensation_type.value == "singularity"
 

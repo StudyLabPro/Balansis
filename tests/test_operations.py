@@ -13,7 +13,9 @@ import pytest
 from balansis import ACT_COMPENSATION_FACTOR, ACT_EPSILON
 from balansis.core.absolute import AbsoluteValue
 from balansis.core.eternity import EternalRatio
-from balansis.core.operations import Operations
+from balansis.core.operations import Operations, RangePolicy
+
+LEGACY = RangePolicy.LEGACY
 
 
 class TestCompensatedArithmetic:
@@ -149,7 +151,9 @@ class TestCompensatedArithmetic:
         large1 = AbsoluteValue(magnitude=1e200, direction=1.0)
         large2 = AbsoluteValue(magnitude=1e200, direction=1.0)
 
-        result, compensation = Operations.compensated_multiply(large1, large2)
+        result, compensation = Operations.compensated_multiply(
+            large1, large2, range_policy=LEGACY
+        )
 
         # Should handle overflow with compensation
         assert result.magnitude > 0
@@ -161,7 +165,9 @@ class TestCompensatedArithmetic:
         small1 = AbsoluteValue(magnitude=1e-200, direction=1.0)
         small2 = AbsoluteValue(magnitude=1e-200, direction=1.0)
 
-        result, compensation = Operations.compensated_multiply(small1, small2)
+        result, compensation = Operations.compensated_multiply(
+            small1, small2, range_policy=LEGACY
+        )
 
         # Should handle underflow with compensation - returns Absolute for very small results
         assert result.is_absolute()
@@ -372,7 +378,7 @@ class TestCompensatedTranscendental:
         """Test exp overflow protection (lines 279-296)."""
         large_av = AbsoluteValue(magnitude=1000.0, direction=1.0)
 
-        result, compensation = Operations.compensated_exp(large_av)
+        result, compensation = Operations.compensated_exp(large_av, range_policy=LEGACY)
         # Should handle overflow gracefully
         assert result.magnitude > 0
         assert compensation > 1.0
@@ -909,7 +915,7 @@ class TestMissingOperationsCoverage:
         av1 = AbsoluteValue(magnitude=1e-15, direction=1.0)
         av2 = AbsoluteValue(magnitude=1e-16, direction=-1.0)
 
-        result, compensation = Operations.compensated_add(av1, av2)
+        result, compensation = Operations.compensated_add(av1, av2, range_policy=LEGACY)
 
         # Should compensate to Absolute due to small result
         assert result.is_absolute()
@@ -921,7 +927,9 @@ class TestMissingOperationsCoverage:
         small_a = AbsoluteValue(magnitude=1e-200, direction=1)
         small_b = AbsoluteValue(magnitude=1e-200, direction=1)
 
-        result, compensation = Operations.compensated_add(small_a, small_b)
+        result, compensation = Operations.compensated_add(
+            small_a, small_b, range_policy=LEGACY
+        )
 
         # Should trigger underflow compensation
         assert result.is_absolute()
@@ -951,7 +959,9 @@ class TestMissingOperationsCoverage:
         large1 = AbsoluteValue(magnitude=1e60, direction=1.0)
         large2 = AbsoluteValue(magnitude=1e60, direction=1.0)
 
-        result, compensation = Operations.compensated_multiply(large1, large2)
+        result, compensation = Operations.compensated_multiply(
+            large1, large2, range_policy=LEGACY
+        )
 
         # Should apply logarithmic compensation
         assert result.magnitude == 1e100
@@ -963,7 +973,9 @@ class TestMissingOperationsCoverage:
         tiny1 = AbsoluteValue(magnitude=1e-200, direction=1.0)
         tiny2 = AbsoluteValue(magnitude=1e-200, direction=1.0)
 
-        result, compensation = Operations.compensated_multiply(tiny1, tiny2)
+        result, compensation = Operations.compensated_multiply(
+            tiny1, tiny2, range_policy=LEGACY
+        )
 
         # Should compensate to Absolute due to underflow
         assert result.is_absolute()
@@ -975,7 +987,9 @@ class TestMissingOperationsCoverage:
         large_a = AbsoluteValue(magnitude=1e60, direction=1)
         large_b = AbsoluteValue(magnitude=1e60, direction=1)
 
-        result, compensation = Operations.compensated_multiply(large_a, large_b)
+        result, compensation = Operations.compensated_multiply(
+            large_a, large_b, range_policy=LEGACY
+        )
 
         # Should trigger overflow compensation
         assert result.magnitude == 1e100
@@ -1013,7 +1027,9 @@ class TestMissingOperationsCoverage:
         negative_base = AbsoluteValue(magnitude=4.0, direction=-1.0)
 
         # The ValueError is caught by the try-catch block and returns Absolute
-        result, compensation = Operations.compensated_power(negative_base, 0.5)
+        result, compensation = Operations.compensated_power(
+            negative_base, 0.5, range_policy=LEGACY
+        )
         assert result.is_absolute()
         assert compensation == 0.0
 
@@ -1033,7 +1049,9 @@ class TestMissingOperationsCoverage:
         large_base = AbsoluteValue(magnitude=10.0, direction=1.0)
         large_exponent = 150.0
 
-        result, compensation = Operations.compensated_power(large_base, large_exponent)
+        result, compensation = Operations.compensated_power(
+            large_base, large_exponent, range_policy=LEGACY
+        )
 
         # Should trigger overflow compensation
         assert result.magnitude == 1e100
@@ -1043,7 +1061,9 @@ class TestMissingOperationsCoverage:
         """Test compensated_power with underflow compensation - line 195"""
         small_base = AbsoluteValue(magnitude=1e-100, direction=1.0)
 
-        result, compensation = Operations.compensated_power(small_base, 2.0)
+        result, compensation = Operations.compensated_power(
+            small_base, 2.0, range_policy=LEGACY
+        )
 
         # Should trigger underflow compensation
         assert result.is_absolute()
@@ -1055,7 +1075,9 @@ class TestMissingOperationsCoverage:
         # by using extreme values that might cause math.pow to overflow
         extreme_base = AbsoluteValue(magnitude=1e308, direction=1.0)
 
-        result, compensation = Operations.compensated_power(extreme_base, 2.0)
+        result, compensation = Operations.compensated_power(
+            extreme_base, 2.0, range_policy=LEGACY
+        )
 
         # Should handle overflow gracefully
         assert result.magnitude == 1e100
@@ -1073,7 +1095,9 @@ class TestMissingOperationsCoverage:
         # Create a case that might cause overflow exception
         large_base = AbsoluteValue(magnitude=1e50, direction=1.0)
 
-        result, compensation = Operations.compensated_power(large_base, 10.0)
+        result, compensation = Operations.compensated_power(
+            large_base, 10.0, range_policy=LEGACY
+        )
 
         # Should handle overflow gracefully with logarithmic compensation.
         # log10(1e50 ** 10) = 500, clamped to OVERFLOW_THRESHOLD log10 of 100,
@@ -1176,7 +1200,9 @@ class TestMissingOperationsCoverage:
             magnitude=200.0, direction=1.0
         )  # Use smaller value to trigger overflow protection
 
-        result, compensation = Operations.compensated_exp(large_value)
+        result, compensation = Operations.compensated_exp(
+            large_value, range_policy=LEGACY
+        )
 
         # Should apply overflow protection
         assert result.magnitude == 1e100
@@ -1216,7 +1242,9 @@ class TestMissingOperationsCoverage:
         """
         extreme_value = AbsoluteValue(magnitude=1000.0, direction=1)
 
-        result, compensation = Operations.compensated_exp(extreme_value)
+        result, compensation = Operations.compensated_exp(
+            extreme_value, range_policy=LEGACY
+        )
 
         assert result.magnitude == 1e100
         # log_compensation = 1000 - log(1e100) ≈ 769.74
@@ -1228,7 +1256,9 @@ class TestMissingOperationsCoverage:
         # This might be hard to trigger, but we can test the exception path
         very_large_value = AbsoluteValue(magnitude=1e10, direction=1.0)
 
-        result, compensation = Operations.compensated_exp(very_large_value)
+        result, compensation = Operations.compensated_exp(
+            very_large_value, range_policy=LEGACY
+        )
 
         # Should handle gracefully
         assert result.magnitude == 1e100
@@ -1440,7 +1470,9 @@ class TestMissingOperationsCoverage:
     def test_compensated_power_underflow_compensation(self):
         """Test compensated_power underflow compensation - lines 195"""
         small_base = AbsoluteValue(magnitude=1e-10, direction=1)
-        result, compensation = Operations.compensated_power(small_base, 10.0)
+        result, compensation = Operations.compensated_power(
+            small_base, 10.0, range_policy=LEGACY
+        )
 
         # Should return absolute value due to underflow
         assert result.is_absolute()
@@ -1456,7 +1488,9 @@ class TestMissingOperationsCoverage:
         exponents.
         """
         large_base = AbsoluteValue(magnitude=1e50, direction=1)
-        result, compensation = Operations.compensated_power(large_base, 10.0)
+        result, compensation = Operations.compensated_power(
+            large_base, 10.0, range_policy=LEGACY
+        )
 
         assert result.magnitude == 1e100
         assert compensation >= 400.0
@@ -1534,7 +1568,9 @@ class TestMissingOperationsCoverage:
     def test_compensated_exp_overflow_protection(self):
         """Test compensated_exp overflow protection - lines 285-290"""
         large_val = AbsoluteValue(magnitude=200.0, direction=1)
-        result, compensation = Operations.compensated_exp(large_val)
+        result, compensation = Operations.compensated_exp(
+            large_val, range_policy=LEGACY
+        )
 
         # Should return large magnitude with compensation
         assert result.magnitude > 1e80  # Very large but not exactly 1e100
@@ -1544,7 +1580,9 @@ class TestMissingOperationsCoverage:
         """Test compensated_exp overflow exception handling - lines 294-296"""
         # This should trigger the exception handling path
         very_large_val = AbsoluteValue(magnitude=1000.0, direction=1)
-        result, compensation = Operations.compensated_exp(very_large_val)
+        result, compensation = Operations.compensated_exp(
+            very_large_val, range_policy=LEGACY
+        )
 
         # Should handle the overflow gracefully
         assert isinstance(result, AbsoluteValue)
@@ -1782,7 +1820,9 @@ class TestMissingOperationsCoverage:
         large_a = AbsoluteValue(magnitude=1e200, direction=1)
         large_b = AbsoluteValue(magnitude=1e200, direction=1)
 
-        result, compensation = Operations.compensated_multiply(large_a, large_b)
+        result, compensation = Operations.compensated_multiply(
+            large_a, large_b, range_policy=LEGACY
+        )
 
         # Should handle overflow with compensation
         assert isinstance(result, AbsoluteValue)
@@ -1796,7 +1836,9 @@ class TestMissingOperationsCoverage:
         small_a = AbsoluteValue(magnitude=1e-200, direction=1)
         small_b = AbsoluteValue(magnitude=1e-200, direction=1)
 
-        result, compensation = Operations.compensated_multiply(small_a, small_b)
+        result, compensation = Operations.compensated_multiply(
+            small_a, small_b, range_policy=LEGACY
+        )
 
         # Should handle underflow with compensation
         assert isinstance(result, AbsoluteValue)
@@ -1880,7 +1922,9 @@ class TestMissingOperationsCoverage:
         exponent = 0.5  # Fractional exponent
 
         # ValueError is caught and returns Absolute with compensation 0.0
-        result, compensation = Operations.compensated_power(base, exponent)
+        result, compensation = Operations.compensated_power(
+            base, exponent, range_policy=LEGACY
+        )
         assert result.is_absolute()
         assert compensation == 0.0
 
@@ -1889,7 +1933,9 @@ class TestMissingOperationsCoverage:
         base = AbsoluteValue(magnitude=10.0, direction=1)
         exponent = 500  # Very large exponent
 
-        result, compensation = Operations.compensated_power(base, exponent)
+        result, compensation = Operations.compensated_power(
+            base, exponent, range_policy=LEGACY
+        )
 
         # Should handle overflow with compensation
         assert isinstance(result, AbsoluteValue)
@@ -1960,7 +2006,9 @@ class TestMissingOperationsCoverage:
         # Test with value that triggers overflow protection
         large_value = AbsoluteValue(magnitude=800.0, direction=1)
 
-        result, compensation = Operations.compensated_exp(large_value)
+        result, compensation = Operations.compensated_exp(
+            large_value, range_policy=LEGACY
+        )
 
         # Should return 1e100 magnitude with logarithmic compensation
         assert result.magnitude == 1e100

@@ -12,6 +12,57 @@ positive zero. Scalar multiplication and division return `AbsoluteValue`.
 sign according to parity, including negative exponents. Fractional powers of a
 negative value raise `ValueError`.
 
+## Evidence for two alternatives
+
+`evidence_balance(positive, negative)` accepts two nonnegative integer
+counts. It returns a dictionary with the original counts, their exact
+`total`, a signed `balance` in [−1, 1] and a `status`. An empty sample
+has no defined quotient. Equal, nonzero support gives a genuine zero.
+
+```python
+from balansis import evidence_balance
+
+assert evidence_balance(0, 0)["balance"] is None
+assert evidence_balance(2, 2)["status"] == "balanced"
+assert evidence_balance(1, 3)["balance"] == -0.5
+
+n = 2**53
+assert float(n + 1) == float(n)
+assert evidence_balance(n + 1, n)["balance"] > 0
+```
+
+Only the final division `(positive - negative) / total` rounds to binary64.
+Use `status` to determine the direction of support. It remains `positive`
+or `negative` even when an extremely small quotient rounds to zero. The
+other statuses are `empty` and `balanced`. Booleans and non-integers raise
+`TypeError`. Negative counts raise `ValueError`.
+
+In a memory experiment, count how many candidate patterns predict each
+value of an unknown cell. Among equally weighted candidates, a balanced
+split minimises the largest group that can remain after a reliable answer.
+An empty sample offers no such choice. The quotient describes the candidate
+bank alone and gives no estimate of the reliability of a human answer.
+
+## Directed pairwise differences
+
+`pairwise_differences(values)` returns two square float64 matrices. At row
+`i` and column `j`, the rounded difference and its signed residual together
+represent the exact difference `values[j] - values[i]` after input conversion
+to binary64. Both matrices are antisymmetric and use quadratic space.
+
+```python
+from balansis import pairwise_differences
+
+delta, residual = pairwise_differences([-2.0**-54, 1.0])
+assert delta[0, 1] == 1.0
+assert residual[0, 1] == 2.0**-54
+```
+
+The positive residual puts the exact difference just above 1. Adding the
+two floats back together in binary64 loses this distinction. A common shift
+preserves the differences when the shifted inputs remain exactly representable.
+The transform cannot recover information lost before subtraction.
+
 ## Compensation operations
 
 `Operations.sequence_sum` applies Neumaier accumulation and returns a value
@@ -19,16 +70,26 @@ plus the absolute correction divided by `COMPENSATION_THRESHOLD`. `sum_array`
 provides the array entry point for this calculation. `use_compensation=False`
 selects sequential ordinary addition.
 
-`Operations.compensated_add` retains a near-cancellation residual for large
-operands and maps other nonzero results below `1e-15` to zero.
-`compensated_multiply` maps products below `1e-15` to zero and saturates products
-above `1e100`. Its second return value records the applied compensation.
-`compensated_divide` constructs a ratio and rejects a zero denominator.
+`Operations.compensated_add`, `compensated_multiply`, `compensated_power` and
+`compensated_exp` return the binary64 result of the operation on the
+represented operands: tiny results are kept and a result that overflows
+binary64 raises `OverflowError`. A negative base with a non-integer exponent
+raises `ValueError`. The second return value is a diagnostic; it never changes
+the value. `range_policy=RangePolicy.LEGACY` restores the pre-1.3 rules on
+request: nonzero results below `1e-15` become zero and results above `1e100`
+saturate there. `compensated_divide` constructs a ratio and rejects a zero
+denominator.
 
-`Compensator` applies the configured stability, balance and overflow policies
-and records operations in a bounded history. `CompensationStrategy` selects
-thresholds; `get_compensation_summary()` and `get_singular_telemetry()` expose
-records. The record timestamp is the operation counter.
+`Compensator` detects stability, balance, overflow and singularity needs and
+records them in a bounded history, but by default computes on the original
+operands: `1 + (-(1 - 1e-13))` is `1.000310945187266e-13` and `1e200 + 1e200`
+is `2e200`. Division by zero raises `ValueError` after the singularity is
+recorded. `CompensationStrategy(range_policy="legacy")` restores the old
+operand rewrites (averaging of near-opposite operands, flushing below
+`stability_threshold`, clamping at `overflow_threshold`, substituting a zero
+denominator, dropping zero results in `compensate_array`).
+`get_compensation_summary()` and `get_singular_telemetry()` expose records. The
+record timestamp is the operation counter.
 
 ## Singular states
 

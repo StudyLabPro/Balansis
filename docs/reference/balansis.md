@@ -11,7 +11,7 @@ from balansis.algebra.eternity_field import EternityField
 ```
 
 ```python
-from balansis.array import dot_array, gram_pair, sum_array
+from balansis.array import dot_array, gram_pair, pairwise_differences, sum_array
 ```
 
 ```python
@@ -27,7 +27,11 @@ from balansis.core.eternity import EternalRatio, ExtendedRatio, SingularArithmet
 ```
 
 ```python
-from balansis.core.operations import Operations
+from balansis.core.operations import Operations, RangePolicy
+```
+
+```python
+from balansis.evidence import evidence_balance
 ```
 
 ```python

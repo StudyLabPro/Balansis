@@ -22,7 +22,7 @@ from .eternity import (
     SingularArithmeticEvent,
     SingularPolicy,
 )
-from .operations import Operations
+from .operations import Operations, RangePolicy
 
 __all__ = [
     "AbsoluteValue",
@@ -31,4 +31,5 @@ __all__ = [
     "SingularPolicy",
     "SingularArithmeticEvent",
     "Operations",
+    "RangePolicy",
 ]

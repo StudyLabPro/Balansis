@@ -11,5 +11,5 @@ from .eternity import EternalRatio, ExtendedRatio, SingularArithmeticEvent, Sing
 ```
 
 ```python
-from .operations import Operations
+from .operations import Operations, RangePolicy
 ```

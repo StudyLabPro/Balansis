@@ -43,6 +43,8 @@ class CompensationStrategy(BaseModel):
 
     max_history_size: int = Field(default=10000, gt=0, description='Maximum number of compensation records to keep in history')
 
+    range_policy: RangePolicy = Field(default=RangePolicy.STRICT, description='STRICT (default): detect and record compensation needs but compute on the original operands. LEGACY: rewrite operands as before 1.3 (balance averaging, flush below stability_threshold, clamp at overflow_threshold, singular denominator substitution) and pass RangePolicy.LEGACY to Operations.')
+
     @classmethod
     def validate_balance_factor(cls, v: float) -> float:
         ...

@@ -1,8 +1,11 @@
 # Matrix operations
 
 Matrices are rectangular nested lists of `AbsoluteValue`. `matmul(a, b)` returns
-`(matrix, compensation_factor)`. Products use `Operations.compensated_multiply`;
-`use_compensation` selects compensated or ordinary accumulation of those products.
+`(matrix, compensation_factor)`. With `use_compensation=True` (default) every
+entry is the exact dot product of a row and a column rounded once, so products
+that underflow or overflow individually keep their contribution and nothing is
+flushed or saturated; the factor is `1.0`. `use_compensation=False` is the
+naive left-to-right float loop.
 
 `qr_decompose(a, method="householder")` returns a `CompensatedQRResult` with `Q`,
 `R`, `orthogonality_error`, `method` and `compensation_factors`. Methods are
