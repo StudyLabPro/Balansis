@@ -38,6 +38,26 @@ def compensated_outer_product(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 ```
 
 ```python
-def compensated_softmax(logits: np.ndarray) -> np.ndarray:
+def compensated_axis_sum(values: np.ndarray, axis: int=-1) -> Tuple[np.ndarray, np.ndarray]:
+    ...
+```
+
+```python
+def compensated_sum(values: np.ndarray) -> float:
+    ...
+```
+
+```python
+def compensated_sum_c(values: np.ndarray) -> Tuple[float, float]:
+    ...
+```
+
+```python
+def compensated_matmul(a: np.ndarray, b: np.ndarray) -> Tuple[np.ndarray, float]:
+    ...
+```
+
+```python
+def compensated_softmax(logits: np.ndarray, axis: int=-1) -> np.ndarray:
     ...
 ```

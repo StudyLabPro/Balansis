@@ -32,7 +32,7 @@ from ..core.eternity import (
     SingularArithmeticEvent,
     SingularPolicy,
 )
-from ..core.operations import Operations
+from ..core.operations import Operations, RangePolicy
 
 
 class CompensationType(Enum):
@@ -123,6 +123,16 @@ class CompensationStrategy(BaseModel):
         gt=0,
         description="Maximum number of compensation records to keep in history",
     )
+    range_policy: RangePolicy = Field(
+        default=RangePolicy.STRICT,
+        description=(
+            "STRICT (default): detect and record compensation needs but compute "
+            "on the original operands. LEGACY: rewrite operands as before 1.3 "
+            "(balance averaging, flush below stability_threshold, clamp at "
+            "overflow_threshold, singular denominator substitution) and pass "
+            "RangePolicy.LEGACY to Operations."
+        ),
+    )
 
     model_config = ConfigDict(validate_assignment=True)
 
@@ -198,9 +208,14 @@ class CompensationStrategy(BaseModel):
 class Compensator:
     """Core compensation engine for ACT operations.
 
-    The Compensator analyzes mathematical operations and applies appropriate
-    compensations to maintain stability, prevent overflows, and ensure
-    mathematical balance according to ACT principles.
+    The Compensator analyzes mathematical operations, records which
+    compensations they need and computes the result. With the default
+    ``RangePolicy.STRICT`` strategy the operands are never rewritten: the
+    result is the operation on the original values and the record is
+    telemetry. Operand rewriting (balance averaging, flushing small values to
+    Absolute, clamping large values, substituting a singular denominator) is
+    available only through ``CompensationStrategy(range_policy="legacy")``
+    or by calling the ``apply_*`` methods directly.
 
     Attributes:
         strategy: CompensationStrategy configuration
@@ -209,10 +224,10 @@ class Compensator:
 
     Examples:
         >>> compensator = Compensator()
-        >>> a = AbsoluteValue(magnitude=1e-15, direction=1)
-        >>> b = AbsoluteValue(magnitude=1e-15, direction=-1)
-        >>> result = compensator.compensate_addition(a, b)
-        >>> result.is_absolute()  # True - compensated to prevent instability
+        >>> a = AbsoluteValue(magnitude=1.0, direction=1)
+        >>> b = AbsoluteValue(magnitude=1.0 - 1e-13, direction=-1)
+        >>> compensator.compensate_addition(a, b).to_float() == 1.0 - (1.0 - 1e-13)
+        True
     """
 
     def __init__(self, strategy: Optional[CompensationStrategy] = None):
@@ -227,6 +242,10 @@ class Compensator:
         )
         self.active_compensations: Dict[str, float] = {}
         self._operation_count = 0
+
+    @property
+    def _legacy(self) -> bool:
+        return RangePolicy(self.strategy.range_policy) is RangePolicy.LEGACY
 
     def analyze_stability(self, values: List[AbsoluteValue]) -> float:
         """Analyze the stability of a set of AbsoluteValues.
@@ -413,25 +432,28 @@ class Compensator:
         # Detect needed compensations
         compensations = self.detect_compensation_need("add", [a, b])
 
-        # Apply compensations
+        # Operand rewriting is a LEGACY-only, explicit opt-in.
         comp_a, comp_b = a, b
         compensation_factor = 1.0
 
-        if CompensationType.BALANCE in compensations:
+        if self._legacy and CompensationType.BALANCE in compensations:
             comp_a, comp_b = self.apply_balance_compensation(a, b)
             compensation_factor *= self.strategy.balance_factor
 
-        if CompensationType.STABILITY in compensations:
+        if self._legacy and CompensationType.STABILITY in compensations:
             values = self.apply_stability_compensation([comp_a, comp_b])
             comp_a, comp_b = values[0], values[1]
 
-        if CompensationType.OVERFLOW in compensations:
+        if self._legacy and CompensationType.OVERFLOW in compensations:
             values = self.apply_overflow_compensation([comp_a, comp_b])
             comp_a, comp_b = values[0], values[1]
 
         # Perform the operation
         result, op_compensation = Operations.compensated_add(
-            comp_a, comp_b, compensation_factor
+            comp_a,
+            comp_b,
+            compensation_factor,
+            range_policy=self.strategy.range_policy,
         )
 
         # Record the compensation
@@ -469,16 +491,14 @@ class Compensator:
         # Apply compensations
         comp_a, comp_b = a, b
 
-        if CompensationType.OVERFLOW in compensations:
+        if self._legacy and CompensationType.OVERFLOW in compensations:
             values = self.apply_overflow_compensation([comp_a, comp_b])
             comp_a, comp_b = values[0], values[1]
 
-        if CompensationType.UNDERFLOW in compensations:
-            # For underflow, we might want to preserve the operation
-            pass  # Let Operations handle underflow compensation
-
         # Perform the operation
-        result, compensation_factor = Operations.compensated_multiply(comp_a, comp_b)
+        result, compensation_factor = Operations.compensated_multiply(
+            comp_a, comp_b, range_policy=self.strategy.range_policy
+        )
 
         # Record the compensation
         if compensations:
@@ -514,18 +534,31 @@ class Compensator:
             "divide", [numerator, denominator]
         )
 
-        # Handle singularity compensation
-        if CompensationType.SINGULARITY in compensations:
-            if denominator.is_absolute():
-                # Division by Absolute - return special EternalRatio
-                # Use a very small denominator instead
-                comp_denominator = AbsoluteValue(
-                    magnitude=self.strategy.stability_threshold, direction=1
+        # LEGACY only: substitute stability_threshold for an Absolute
+        # denominator. STRICT raises ValueError like Operations.compensated_divide;
+        # compensate_division_extended/policy give explicit singular semantics.
+        comp_denominator = denominator
+        if CompensationType.SINGULARITY in compensations and denominator.is_absolute():
+            if not self._legacy:
+                self.history.append(
+                    CompensationRecord(
+                        operation_type="division",
+                        compensation_type=CompensationType.SINGULARITY,
+                        original_values=[numerator, denominator],
+                        compensated_values=[numerator, denominator],
+                        compensation_factor=0.0,
+                        stability_metric=0.0,
+                        timestamp=self._operation_count,
+                    )
                 )
-            else:
-                comp_denominator = denominator
-        else:
-            comp_denominator = denominator
+                raise ValueError(
+                    "Cannot divide by Absolute; use compensate_division_extended "
+                    "or compensate_division_policy for singular results, or "
+                    "range_policy=RangePolicy.LEGACY for the old substitution"
+                )
+            comp_denominator = AbsoluteValue(
+                magnitude=self.strategy.stability_threshold, direction=1
+            )
 
         # Perform the operation
         result, op_compensation = Operations.compensated_divide(
@@ -631,12 +664,14 @@ class Compensator:
         # Apply compensations
         comp_base = base
 
-        if CompensationType.OVERFLOW in compensations:
+        if self._legacy and CompensationType.OVERFLOW in compensations:
             values = self.apply_overflow_compensation([base])
             comp_base = values[0]
 
         # Perform the operation
-        result, compensation_factor = Operations.compensated_power(comp_base, exponent)
+        result, compensation_factor = Operations.compensated_power(
+            comp_base, exponent, range_policy=self.strategy.range_policy
+        )
 
         # Record the compensation
         if compensations:
@@ -683,7 +718,7 @@ class Compensator:
                 compensations = self.detect_compensation_need(
                     "generic", [result, value]
                 )
-                if compensations:
+                if self._legacy and compensations:
                     comp_values = self.apply_stability_compensation([result, value])
                     result, value = comp_values[0], comp_values[1]
 
@@ -784,6 +819,11 @@ class Compensator:
     def compensate_array(
         self, arr_a: List[AbsoluteValue], arr_b: List[AbsoluteValue]
     ) -> List[AbsoluteValue]:
+        """Element-wise :meth:`compensate_addition`; the longer tail is kept.
+
+        STRICT keeps every position, including Absolute results. LEGACY drops
+        Absolute results, which shifts positions, as before 1.3.
+        """
         out: List[AbsoluteValue] = []
         n = min(len(arr_a), len(arr_b))
         for i in range(n):
@@ -792,4 +832,6 @@ class Compensator:
             out.append(arr_a[j])
         for j in range(n, len(arr_b)):
             out.append(arr_b[j])
+        if not self._legacy:
+            return out
         return [v for v in out if not v.is_absolute()]

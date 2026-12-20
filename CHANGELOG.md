@@ -1,5 +1,34 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The NumPy integration layer is correctly rounded. `compensated_array_add`
+  no longer applies a correction that could only move a correctly rounded sum
+  away from the exact one; `compensated_array_multiply` and
+  `compensated_outer_product` no longer recompute entries above `1e100` in log
+  space (that lost up to `1e-13` relative accuracy); `compensated_softmax`
+  normalises along `axis` (last by default) instead of over the whole array and
+  no longer loops in Python.
+- `Operations` no longer flushes results below `1e-15` to zero, saturates at
+  `1e100`, or maps a negative base with a fractional exponent to zero by
+  default. `RangePolicy.LEGACY` restores these rules explicitly.
+- `Compensator` records compensation needs but computes on the original
+  operands by default; operand averaging, flushing, clamping, singular
+  denominator substitution and dropping of zero results require
+  `CompensationStrategy(range_policy="legacy")`.
+- `CompensatedMatMul` and `StableSoftmax` compute correctly rounded results for
+  NumPy arrays and 1-D/2-D tensors instead of returning `np.matmul`,
+  `torch.matmul` or `torch.softmax`. `linalg.matmul` uses exact dot products.
+
+### Added
+
+- `exact_sum(values, axis=None)` and `exact_matmul(a, b)` in `balansis.array`.
+- `compensated_sum`, `compensated_sum_c`, `compensated_axis_sum` and
+  `compensated_matmul` in `balansis.numpy_integration`.
+- `RangePolicy` (`STRICT`, `LEGACY`) for `Operations` and `CompensationStrategy`.
+
 ## [1.2.0]
 
 ### Added

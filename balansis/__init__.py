@@ -20,7 +20,7 @@ from balansis.core.eternity import (
     SingularArithmeticEvent,
     SingularPolicy,
 )
-from balansis.core.operations import Operations
+from balansis.core.operations import Operations, RangePolicy
 from balansis.logic.compensator import Compensator
 from balansis.sets.eternal_set import EternalSet
 from balansis.sets.generators import grandis_generator, harmonic_generator
@@ -57,6 +57,7 @@ __all__ = [
     "SingularPolicy",
     "SingularArithmeticEvent",
     "Operations",
+    "RangePolicy",
     "sum_array",
     "dot_array",
     "gram_pair",

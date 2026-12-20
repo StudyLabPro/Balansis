@@ -27,7 +27,7 @@ from balansis.core.eternity import EternalRatio, ExtendedRatio, SingularArithmet
 ```
 
 ```python
-from balansis.core.operations import Operations
+from balansis.core.operations import Operations, RangePolicy
 ```
 
 ```python

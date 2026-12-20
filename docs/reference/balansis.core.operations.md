@@ -3,13 +3,18 @@
 [Source](../../balansis/core/operations.py) · [Reference index](index.md)
 
 ```python
+class RangePolicy(str, Enum):
+    ...
+```
+
+```python
 class Operations:
     @staticmethod
-    def compensated_add(a: AbsoluteValue, b: AbsoluteValue, compensation_factor: float=1.0) -> CompensatedResult:
+    def compensated_add(a: AbsoluteValue, b: AbsoluteValue, compensation_factor: float=1.0, *, range_policy: RangePolicy | str=RangePolicy.STRICT) -> CompensatedResult:
         ...
 
     @staticmethod
-    def compensated_multiply(a: AbsoluteValue, b: AbsoluteValue, compensation_factor: float=1.0) -> CompensatedResult:
+    def compensated_multiply(a: AbsoluteValue, b: AbsoluteValue, compensation_factor: float=1.0, *, range_policy: RangePolicy | str=RangePolicy.STRICT) -> CompensatedResult:
         ...
 
     @staticmethod
@@ -25,7 +30,7 @@ class Operations:
         ...
 
     @staticmethod
-    def compensated_power(base: AbsoluteValue, exponent: float, compensation_factor: float=1.0) -> CompensatedResult:
+    def compensated_power(base: AbsoluteValue, exponent: float, compensation_factor: float=1.0, *, range_policy: RangePolicy | str=RangePolicy.STRICT) -> CompensatedResult:
         ...
 
     @staticmethod
@@ -37,7 +42,7 @@ class Operations:
         ...
 
     @staticmethod
-    def compensated_exp(value: AbsoluteValue, compensation_factor: float=1.0) -> CompensatedResult:
+    def compensated_exp(value: AbsoluteValue, compensation_factor: float=1.0, *, range_policy: RangePolicy | str=RangePolicy.STRICT) -> CompensatedResult:
         ...
 
     @staticmethod
@@ -53,7 +58,7 @@ class Operations:
         ...
 
     @staticmethod
-    def sequence_product(values: List[AbsoluteValue], use_compensation: bool=True) -> CompensatedResult:
+    def sequence_product(values: List[AbsoluteValue], use_compensation: bool=True, *, range_policy: RangePolicy | str=RangePolicy.STRICT) -> CompensatedResult:
         ...
 
     @staticmethod

@@ -31,3 +31,13 @@ def dot_array(a: ArrayLike, b: ArrayLike, *, backend: Literal['auto', 'python', 
 def sum_array(values: ArrayLike, *, backend: Literal['auto', 'python', 'native']='auto') -> tuple[AbsoluteValue, float]:
     ...
 ```
+
+```python
+def exact_sum(values: ArrayLike, *, axis: int | None=None, backend: Literal['auto', 'python', 'native']='auto') -> float | NDArray[np.float64]:
+    ...
+```
+
+```python
+def exact_matmul(a: ArrayLike, b: ArrayLike, *, backend: Literal['auto', 'python', 'native']='auto') -> NDArray[np.float64]:
+    ...
+```

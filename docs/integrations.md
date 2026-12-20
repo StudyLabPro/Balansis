@@ -4,13 +4,32 @@
 
 `to_numpy` and `from_numpy` convert between values and a structured array with
 `magnitude: float64` and `direction: int8` fields. Object ufuncs dispatch scalar
-operations. `compensated_dot_product` flattens its arguments and uses the exact
-dot-product implementation. `compensated_softmax` normalizes over the complete
-input array. The `StableSoftmax` wrapper normalizes over the last axis.
+operations.
 
-`CompensatedSum` reduces all input elements to one scalar. Tensor inputs retain
-the autograd graph. `CompensatedMatMul` dispatches NumPy, tensor or value-matrix
-multiplication according to the input type.
+Every `compensated_*` function in `balansis.numpy_integration` is correctly
+rounded or, for softmax, never worse than the naive formula in its error bound:
+
+- `compensated_array_add`, `compensated_array_multiply` and
+  `compensated_outer_product` are the IEEE-754 operations, which are already
+  correctly rounded; no correction term or log-space path is applied.
+- `compensated_sum`, `compensated_sum_c` and `compensated_axis_sum(values,
+  axis=-1)` return exact sums rounded once; `compensated_dot_product` and
+  `compensated_matmul` return exact dot products rounded once per entry. The
+  `_c` variants and `compensated_matmul` also return the diagnostic distance to
+  the naive NumPy result.
+- `compensated_softmax(logits, axis=-1)` normalises each lane separately with a
+  correctly rounded denominator.
+
+Nonfinite lanes follow NumPy propagation; a finite exact result that rounds
+outside binary64 raises `OverflowError`. The array primitives are
+`balansis.array.exact_sum(values, axis=None)` and `exact_matmul(a, b)`.
+
+`CompensatedSum`, `StableSoftmax(dim=-1)` and `CompensatedMatMul` accept NumPy
+arrays and tensors and compute the same correctly rounded results; tensors are
+evaluated in host float64, keep their autograd graph and use analytic
+gradients. Batched (more than 2-D) tensors in `CompensatedMatMul` still fall
+back to `torch.matmul` with a `DeprecationWarning`. Value matrices go to
+`balansis.linalg.matmul`, whose entries are exact dot products rounded once.
 
 ## Pandas and Arrow
 
