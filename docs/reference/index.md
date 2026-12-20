@@ -15,6 +15,7 @@ Signatures are generated from the source code. Each module links to its implemen
 - [balansis.core.absolute](balansis.core.absolute.md)
 - [balansis.core.eternity](balansis.core.eternity.md)
 - [balansis.core.operations](balansis.core.operations.md)
+- [balansis.evidence](balansis.evidence.md)
 - [balansis.finance](balansis.finance.md)
 - [balansis.finance.ledger](balansis.finance.ledger.md)
 - [balansis.linalg](balansis.linalg.md)

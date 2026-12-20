@@ -24,6 +24,8 @@
 
 ### Added
 
+- `evidence_balance` preserves integer support counts through cancellation
+  and distinguishes an empty sample from equal support for two alternatives.
 - `pairwise_differences` returns directed binary64 differences and their
   signed rounding residuals for comparisons at a threshold.
 - `exact_sum(values, axis=None)` and `exact_matmul(a, b)` in `balansis.array`.

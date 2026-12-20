@@ -12,6 +12,37 @@ positive zero. Scalar multiplication and division return `AbsoluteValue`.
 sign according to parity, including negative exponents. Fractional powers of a
 negative value raise `ValueError`.
 
+## Evidence for two alternatives
+
+`evidence_balance(positive, negative)` accepts two nonnegative integer
+counts. It returns a dictionary with the original counts, their exact
+`total`, a signed `balance` in [−1, 1] and a `status`. An empty sample
+has no defined quotient. Equal, nonzero support gives a genuine zero.
+
+```python
+from balansis import evidence_balance
+
+assert evidence_balance(0, 0)["balance"] is None
+assert evidence_balance(2, 2)["status"] == "balanced"
+assert evidence_balance(1, 3)["balance"] == -0.5
+
+n = 2**53
+assert float(n + 1) == float(n)
+assert evidence_balance(n + 1, n)["balance"] > 0
+```
+
+Only the final division `(positive - negative) / total` rounds to binary64.
+Use `status` to determine the direction of support. It remains `positive`
+or `negative` even when an extremely small quotient rounds to zero. The
+other statuses are `empty` and `balanced`. Booleans and non-integers raise
+`TypeError`. Negative counts raise `ValueError`.
+
+In a memory experiment, count how many candidate patterns predict each
+value of an unknown cell. Among equally weighted candidates, a balanced
+split minimises the largest group that can remain after a reliable answer.
+An empty sample offers no such choice. The quotient describes the candidate
+bank alone and gives no estimate of the reliability of a human answer.
+
 ## Directed pairwise differences
 
 `pairwise_differences(values)` returns two square float64 matrices. At row

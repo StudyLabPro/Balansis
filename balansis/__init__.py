@@ -21,6 +21,7 @@ from balansis.core.eternity import (
     SingularPolicy,
 )
 from balansis.core.operations import Operations, RangePolicy
+from balansis.evidence import evidence_balance
 from balansis.logic.compensator import Compensator
 from balansis.sets.eternal_set import EternalSet
 from balansis.sets.generators import grandis_generator, harmonic_generator
@@ -62,6 +63,7 @@ __all__ = [
     "dot_array",
     "gram_pair",
     "pairwise_differences",
+    "evidence_balance",
     "Compensator",
     "AbsoluteGroup",
     "EternityField",

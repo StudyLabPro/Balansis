@@ -31,6 +31,10 @@ from balansis.core.operations import Operations, RangePolicy
 ```
 
 ```python
+from balansis.evidence import evidence_balance
+```
+
+```python
 from balansis.logic.compensator import Compensator
 ```
 
