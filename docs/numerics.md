@@ -12,6 +12,26 @@ positive zero. Scalar multiplication and division return `AbsoluteValue`.
 sign according to parity, including negative exponents. Fractional powers of a
 negative value raise `ValueError`.
 
+## Directed pairwise differences
+
+`pairwise_differences(values)` returns two square float64 matrices. At row
+`i` and column `j`, the rounded difference and its signed residual together
+represent the exact difference `values[j] - values[i]` after input conversion
+to binary64. Both matrices are antisymmetric and use quadratic space.
+
+```python
+from balansis import pairwise_differences
+
+delta, residual = pairwise_differences([-2.0**-54, 1.0])
+assert delta[0, 1] == 1.0
+assert residual[0, 1] == 2.0**-54
+```
+
+The positive residual puts the exact difference just above 1. Adding the
+two floats back together in binary64 loses this distinction. A common shift
+preserves the differences when the shifted inputs remain exactly representable.
+The transform cannot recover information lost before subtraction.
+
 ## Compensation operations
 
 `Operations.sequence_sum` applies Neumaier accumulation and returns a value

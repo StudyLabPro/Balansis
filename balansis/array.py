@@ -8,6 +8,7 @@ from typing import Literal
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from balansis.core._eft import two_sum
 from balansis.core.absolute import AbsoluteValue
 from balansis.core.operations import Operations
 
@@ -33,6 +34,42 @@ def native_dot_available() -> bool:
 def native_gram_available() -> bool:
     """Whether the extension supports the fused three-product kernel."""
     return native_available() and callable(getattr(_kernels, "gram_pair", None))
+
+
+def pairwise_differences(
+    values: ArrayLike,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return the rounded differences x[j] - x[i] and their signed residuals.
+
+    Each pair of entries represents the exact difference of the two binary64
+    inputs. Keep the residual separate for threshold tests. Converting the
+    inputs to binary64 may already have rounded them. Both matrices require
+    quadratic space. Nonfinite inputs raise ValueError and a difference
+    outside the finite rounding range raises OverflowError.
+    """
+    array = np.asarray(values)
+    if array.ndim != 1:
+        raise ValueError("pairwise_differences requires a one-dimensional array")
+    if array.dtype.kind not in "iuf":
+        raise TypeError("pairwise_differences requires real numeric values")
+    offsets = np.asarray(array, dtype=np.float64)
+    if not np.isfinite(offsets).all():
+        raise ValueError("pairwise_differences requires finite values")
+
+    high = np.zeros((offsets.size, offsets.size), dtype=np.float64)
+    low = np.zeros_like(high)
+    for i, start in enumerate(offsets):
+        for j in range(i + 1, offsets.size):
+            a, b = float(offsets[j]), -float(start)
+            # Keep TwoSum's intermediate subtraction in range near DBL_MAX.
+            if abs(a) < abs(b):
+                a, b = b, a
+            delta, error = two_sum(a, b)
+            if not math.isfinite(delta):
+                raise OverflowError("pairwise difference exceeds binary64 range")
+            high[i, j], high[j, i] = delta, -delta
+            low[i, j], low[j, i] = error, -error
+    return high, low
 
 
 def gram_pair(
@@ -213,7 +250,7 @@ def _real_float64(values: ArrayLike, name: str) -> NDArray[np.float64]:
 
 def _lanes(shape: tuple[int, ...]) -> int:
     """Number of 1-D lanes along the last axis (well defined for empty shapes)."""
-    return int(np.prod(shape[:-1], dtype=np.int64))
+    return math.prod(shape[:-1])
 
 
 def _sum_rows(rows: NDArray[np.float64], use_native: bool) -> NDArray[np.float64]:

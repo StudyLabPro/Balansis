@@ -18,6 +18,11 @@ def native_gram_available() -> bool:
 ```
 
 ```python
+def pairwise_differences(values: ArrayLike) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    ...
+```
+
+```python
 def gram_pair(a: ArrayLike, b: ArrayLike, *, backend: Literal['auto', 'python', 'native']='auto') -> tuple[float, float, float]:
     ...
 ```

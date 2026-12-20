@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "balansis"
-version = "1.2.0"
+version = "1.3.0.dev0"
 description = "Scientific Python library for explicit compensation, singular arithmetic, and formally audited numerical semantics"
 authors = ["Andrey Tikhonov <andrew@xteam.pro>"]
 license = "AGPL-3.0-only"

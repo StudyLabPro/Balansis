@@ -11,7 +11,7 @@ from balansis.algebra.eternity_field import EternityField
 ```
 
 ```python
-from balansis.array import dot_array, gram_pair, sum_array
+from balansis.array import dot_array, gram_pair, pairwise_differences, sum_array
 ```
 
 ```python

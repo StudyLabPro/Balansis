@@ -24,6 +24,8 @@
 
 ### Added
 
+- `pairwise_differences` returns directed binary64 differences and their
+  signed rounding residuals for comparisons at a threshold.
 - `exact_sum(values, axis=None)` and `exact_matmul(a, b)` in `balansis.array`.
 - `compensated_sum`, `compensated_sum_c`, `compensated_axis_sum` and
   `compensated_matmul` in `balansis.numpy_integration`.
