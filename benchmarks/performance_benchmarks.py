@@ -67,7 +67,7 @@ class PerformanceBenchmark:
         # Выполнение функции
         result = func(*args, **kwargs)
 
-        # Пиковое использование памяти
+        # RSS after the call; this does not observe the peak allocation.
         peak_memory = process.memory_info().rss / 1024 / 1024  # MB
 
         gc.collect()
@@ -75,7 +75,7 @@ class PerformanceBenchmark:
 
         return {
             "baseline_mb": baseline_memory,
-            "peak_mb": peak_memory,
+            "after_call_mb": peak_memory,
             "final_mb": final_memory,
             "allocated_mb": peak_memory - baseline_memory,
             "retained_mb": final_memory - baseline_memory,
@@ -487,15 +487,24 @@ class PerformanceBenchmark:
                 f"- **{operation}**: Рекомендуется {fastest_method} (среднее время: {avg_time*1000:.2f} мс)"
             )
 
-        report.append("\n**Общие выводы:**")
+        report.append("\n**Ограничения измерений:**")
         report.append(
-            "- ACT показывает конкурентоспособную производительность для малых и средних размеров данных"
+            "- Timings describe this process and workload, not a universal speed advantage."
         )
         report.append(
-            "- NumPy остается лидером для больших массивов благодаря векторизации"
+            "- The historical float64 addition label means Python builtin sum, "
+            "whose float algorithm changed in Python 3.12."
         )
-        report.append("- ACT обеспечивает лучший баланс точности и производительности")
-        report.append("- Групповые операции ACT масштабируются линейно")
+        report.append(
+            "- Input conversion is included for ACT and excluded for prebuilt NumPy arrays; "
+            "use these as API-path costs, not isolated arithmetic-kernel timings."
+        )
+        report.append(
+            "- Memory values are process RSS snapshots after the call, not sampled peaks."
+        )
+        report.append(
+            "- Timing slopes are descriptive fits, not proofs of algorithmic complexity."
+        )
 
         return "\n".join(report)
 

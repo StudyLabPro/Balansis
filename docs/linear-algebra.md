@@ -7,6 +7,11 @@ that underflow or overflow individually keep their contribution and nothing is
 flushed or saturated; the factor is `1.0`. `use_compensation=False` is the
 naive left-to-right float loop.
 
+This matrix multiplication uses scalar compensation policies, including their
+thresholds and saturation; it is not an exact-dot implementation of every output
+entry. A value-matrix wrapper alone does not make linear algebra more accurate
+or faster than NumPy.
+
 `qr_decompose(a, method="householder")` returns a `CompensatedQRResult` with `Q`,
 `R`, `orthogonality_error`, `method` and `compensation_factors`. Methods are
 `householder`, `givens` and `gram_schmidt`. The result can be unpacked as `Q, R`.
@@ -16,6 +21,11 @@ naive left-to-right float loop.
 `act_jacobi` uses one-sided Jacobi rotations, exact Gram accumulation and
 contiguous column storage. Very large and small matrices are scaled for the
 iteration; zero singular vectors receive an orthonormal basis completion.
+
+Exact Gram accumulation preserves its input product contributions. Rotations,
+normalization, convergence decisions and reconstruction still use finite
+precision, so it does not make the complete SVD exact. Compare residuals,
+orthogonality and runtime for the full factorization on the intended workload.
 
 ```python
 import numpy as np

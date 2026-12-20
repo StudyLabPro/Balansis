@@ -1,3 +1,5 @@
+"""Check SVD reconstruction and QR orthogonality on a small dense matrix."""
+
 import numpy as np
 from balansis import B
 from balansis.linalg import svd, qr_decompose
@@ -8,4 +10,9 @@ u = np.array([[v.to_float() for v in row] for row in result.U])
 s = np.array([v.to_float() for v in result.S])
 vt = np.array([[v.to_float() for v in row] for row in result.Vt])
 assert np.allclose(u @ np.diag(s) @ vt, [[1, 2], [3, 4], [5, 6]])
-assert qr_decompose(a).orthogonality_error < 1e-12
+qr = qr_decompose(a)
+assert qr.orthogonality_error < 1e-12
+print("SVD singular values:", s)
+print("SVD reconstruction error:", result.reconstruction_error)
+print("QR orthogonality error:", qr.orthogonality_error)
+print("Use NumPy as the baseline; this case does not establish superior accuracy.")

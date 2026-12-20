@@ -1,8 +1,9 @@
 """
 Linear Algebra Benchmarks for Balansis ACT vs NumPy
 
-Compares ACT-compensated linear algebra operations (GEMM, SVD, QR)
-against NumPy implementations for ill-conditioned matrices.
+Compares Balansis API paths (GEMM, SVD, QR) against NumPy implementations.
+The SVD default is the numpy_gesdd wrapper, not the act_jacobi algorithm.
+The GEMM longdouble reference is platform-dependent and is not an exact oracle.
 """
 
 import json
@@ -16,6 +17,13 @@ from balansis.core.absolute import AbsoluteValue
 from balansis.linalg.gemm import matmul
 from balansis.linalg.qr import qr_decompose
 from balansis.linalg.svd import svd
+
+
+def error_ratio(reference_error: float, candidate_error: float) -> float:
+    """Return an observed error ratio; equal errors (including two zeros) tie."""
+    if reference_error == candidate_error:
+        return 1.0
+    return reference_error / candidate_error if candidate_error > 0 else float("inf")
 
 
 class LinalgBenchmark:
@@ -71,7 +79,7 @@ class LinalgBenchmark:
         act_time = time.perf_counter() - t0
         C_act = self._act_to_np(C_act_raw)
 
-        # High-precision reference via float128 emulation
+        # np.longdouble precision depends on the platform; this is not float128 emulation.
         A128 = A.astype(np.longdouble)
         B128 = B.astype(np.longdouble)
         C_ref = (A128 @ B128).astype(np.float64)
@@ -85,7 +93,9 @@ class LinalgBenchmark:
             "condition_number": cond,
             "numpy_reconstruction_error": numpy_err,
             "act_reconstruction_error": act_err,
-            "stability_ratio": numpy_err / act_err if act_err > 0 else float("inf"),
+            "stability_ratio": error_ratio(numpy_err, act_err),
+            "reference": "longdouble matmul rounded to float64; not an exact oracle",
+            "reference_significand_bits": np.finfo(np.longdouble).nmant + 1,
             "numpy_time_s": numpy_time,
             "act_time_s": act_time,
         }
@@ -101,10 +111,11 @@ class LinalgBenchmark:
         A_reconstructed_np = U_np @ np.diag(S_np) @ Vt_np
         numpy_err = float(np.linalg.norm(A - A_reconstructed_np) / np.linalg.norm(A))
 
-        # ACT SVD
+        # Balansis default SVD wraps NumPy; this is API-path overhead, not ACT Jacobi.
         A_act = self._np_to_act(A)
         t0 = time.perf_counter()
-        U_act, S_act, Vt_act = svd(A_act)
+        result = svd(A_act)
+        U_act, S_act, Vt_act = result
         act_time = time.perf_counter() - t0
 
         U_np2 = self._act_to_np(U_act)
@@ -119,7 +130,8 @@ class LinalgBenchmark:
             "condition_number": cond,
             "numpy_reconstruction_error": numpy_err,
             "act_reconstruction_error": act_err,
-            "stability_ratio": numpy_err / act_err if act_err > 0 else float("inf"),
+            "stability_ratio": error_ratio(numpy_err, act_err),
+            "balansis_method": result.method,
             "numpy_time_s": numpy_time,
             "act_time_s": act_time,
         }
@@ -150,9 +162,7 @@ class LinalgBenchmark:
             "condition_number": cond,
             "numpy_orthogonality_error": numpy_orth_err,
             "act_orthogonality_error": act_orth_err,
-            "stability_ratio": (
-                numpy_orth_err / act_orth_err if act_orth_err > 0 else float("inf")
-            ),
+            "stability_ratio": (error_ratio(numpy_orth_err, act_orth_err)),
             "numpy_time_s": numpy_time,
             "act_time_s": act_time,
         }

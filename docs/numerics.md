@@ -6,11 +6,20 @@ subtraction compare magnitudes for opposing signs; exact cancellation returns
 positive zero. Scalar multiplication and division return `AbsoluteValue`.
 `exp`, `log`, `sin`, `cos` and `tan` evaluate the signed numeric argument.
 
+The magnitude is a Python float. Construction from a large integer can lose
+precision, and wrapping a previously rounded result cannot recover it. Scalar
+arithmetic is not an exact or arbitrary-precision alternative to Python's
+numeric types. `B(value)` is a convenience constructor for `AbsoluteValue`.
+
 `EternalRatio` stores an `AbsoluteValue` numerator and a nonzero denominator.
 `value()` returns the magnitude ratio, `signed_value()` returns its sign, and
 `numerical_value()` returns the signed quotient. Integer powers preserve the
 sign according to parity, including negative exponents. Fractional powers of a
 negative value raise `ValueError`.
+
+`Absolute` names the canonical zero; `Eternity` names the unit ratio. These names
+do not mean that finite scalar values contain mathematical infinities.
+`ExtendedRatio` supplies the explicit infinite and indeterminate states.
 
 ## Evidence for two alternatives
 

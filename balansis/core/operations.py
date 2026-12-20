@@ -511,15 +511,18 @@ class Operations:
     def sequence_sum(
         values: List[AbsoluteValue], use_compensation: bool = True
     ) -> CompensatedResult:
-        """Calculate compensated sum using Kahan-style summation.
+        """Calculate a sum using sequential Neumaier compensation.
 
         Compensation factor semantics:
-        - empty list → (Absolute, 0.0) — multiplicative identity, no work performed
+        - empty list → (Absolute, 0.0) — additive identity, no work performed
         - single value → (value, 0.0)
         - n>=2 with use_compensation=False → (sum, 0.0)
-        - n>=2 with use_compensation=True → (sum, |accumulated_error| / threshold)
-          (==0.0 if Kahan did not recover any precision; ≥1.0 when meaningful
-          recovery occurred — see ACT_EPSILON for the threshold scale)
+        - n>=2 with use_compensation=True → (sum, |correction| / threshold)
+
+        The threshold is COMPENSATION_THRESHOLD. The factor is a diagnostic,
+        not an error bound or a guarantee of recovered significant digits.
+        Compensation reduces rounding loss; it does not make every sum exact
+        or prevent intermediate overflow.
         """
         if not values:
             return AbsoluteValue.absolute(), 0.0

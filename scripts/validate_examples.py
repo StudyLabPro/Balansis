@@ -15,6 +15,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main() -> None:
+    if not __debug__:
+        raise RuntimeError(
+            "Example assertions require Python without -O/PYTHONOPTIMIZE"
+        )
     cases: dict[str, str] = {}
     for folder in (
         ROOT / "examples",
@@ -22,9 +26,9 @@ def main() -> None:
         ROOT / "tnsim/notebooks",
     ):
         for path in sorted(folder.glob("*.py")):
-            cases[str(path.relative_to(ROOT))] = path.read_text()
+            cases[str(path.relative_to(ROOT))] = path.read_text(encoding="utf-8")
         for path in sorted(folder.glob("*.ipynb")):
-            notebook = json.loads(path.read_text())
+            notebook = json.loads(path.read_text(encoding="utf-8"))
             cells = [cell for cell in notebook["cells"] if cell["cell_type"] == "code"]
             if any(
                 cell.get("outputs") or cell.get("execution_count") is not None
@@ -34,23 +38,38 @@ def main() -> None:
             cases[str(path.relative_to(ROOT))] = "\n".join(
                 "".join(cell["source"]) for cell in cells
             )
-    for path in [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]:
+    for path in [
+        *sorted(ROOT.glob("README*.md")),
+        *sorted((ROOT / "docs").glob("*.md")),
+    ]:
         for index, code in enumerate(
-            re.findall(r"```python\n(.*?)```", path.read_text(), re.S)
+            re.findall(r"```python\n(.*?)```", path.read_text(encoding="utf-8"), re.S)
         ):
             cases[f"{path.relative_to(ROOT)}:snippet-{index + 1}"] = code
-    env = {**os.environ, "PYTHONPATH": str(ROOT), "MPLBACKEND": "Agg"}
+    env = {
+        **os.environ,
+        "PYTHONPATH": str(ROOT),
+        "MPLBACKEND": "Agg",
+        "PYTHONOPTIMIZE": "0",
+        "PYTHONIOENCODING": "utf-8",
+    }
     failures = []
     with tempfile.TemporaryDirectory(prefix="balansis-examples-") as directory:
         for name, code in cases.items():
-            result = subprocess.run(
-                [sys.executable, "-c", code],
-                cwd=directory,
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
+            try:
+                result = subprocess.run(
+                    [sys.executable, "-c", code],
+                    cwd=directory,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=60,
+                )
+            except subprocess.TimeoutExpired:
+                failures.append(name)
+                print(f"FAIL {name}: exceeded 60-second execution limit")
+                continue
             if result.returncode:
                 failures.append(name)
                 print(f"FAIL {name}\n{result.stderr}")

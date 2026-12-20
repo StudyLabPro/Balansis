@@ -127,7 +127,8 @@ def _act_jacobi_svd(
             U[:, k] = W[:, k] / singular[k]
 
     # Complete only the zero-singular-value basis. Nonzero vectors are retained.
-    for k in np.flatnonzero(singular == 0):
+    for zero_index in np.flatnonzero(singular == 0):
+        k = int(zero_index)
         for index in range(m):
             candidate = np.eye(1, m, index).ravel()
             for _ in range(2):

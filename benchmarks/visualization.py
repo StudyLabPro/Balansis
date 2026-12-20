@@ -11,7 +11,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import plotly.graph_objects as go
 import plotly.offline as pyo
-import seaborn as sns
 from plotly.subplots import make_subplots
 
 
@@ -36,8 +35,7 @@ class BenchmarkVisualizer:
             "act": "#9467bd",
         }
 
-        # Настройка seaborn
-        sns.set_palette("husl")
+        self.colors.update({"naive": "#8c564b", "math_fsum": "#e377c2"})
 
     def plot_accuracy_comparison(
         self,
@@ -45,7 +43,10 @@ class BenchmarkVisualizer:
         save_path: Optional[str] = None,
     ) -> plt.Figure:
         """Создает график сравнения точности методов."""
-        fig, axes = plt.subplots(2, 3, figsize=(18, 12))
+        if not accuracy_results:
+            raise ValueError("accuracy_results must contain measurements")
+        rows = (len(accuracy_results) + 2) // 3
+        fig, axes = plt.subplots(rows, 3, figsize=(18, 4 * rows), squeeze=False)
         fig.suptitle(
             "Сравнение точности численных методов", fontsize=16, fontweight="bold"
         )
@@ -58,7 +59,13 @@ class BenchmarkVisualizer:
             ax = axes[row, col]
 
             # Собираем данные для сценария
-            methods = ["float64", "decimal", "kahan", "act"]
+            methods = sorted(
+                {
+                    method
+                    for result in accuracy_results[scenario]
+                    for method in result["methods"]
+                }
+            )
             sizes = []
             errors_by_method = {method: [] for method in methods}
 
@@ -69,16 +76,14 @@ class BenchmarkVisualizer:
                         method in test_result["methods"]
                         and "error" not in test_result["methods"][method]
                     ):
-                        error = test_result["methods"][method]["log10_abs_error"]
-                        errors_by_method[method].append(
-                            error if error != -float("inf") else -20
-                        )
+                        error = test_result["methods"][method]["absolute_error"]
+                        errors_by_method[method].append(error)
                     else:
-                        errors_by_method[method].append(-20)  # Очень малая ошибка
+                        errors_by_method[method].append(float("nan"))
 
             # Построение графика
             x_pos = np.arange(len(sizes))
-            width = 0.15
+            width = 0.8 / max(1, len(methods))
 
             for i, method in enumerate(methods):
                 offset = (i - len(methods) / 2 + 0.5) * width
@@ -93,18 +98,19 @@ class BenchmarkVisualizer:
 
                 # Добавляем значения на столбцы
                 for bar, error in zip(bars, errors_by_method[method]):
-                    if error > -15:  # Показываем только значимые ошибки
+                    if np.isfinite(error):
                         ax.text(
                             bar.get_x() + bar.get_width() / 2.0,
-                            bar.get_height() + 0.1,
-                            f"{error:.1f}",
+                            bar.get_height(),
+                            f"{error:.1e}",
                             ha="center",
                             va="bottom",
                             fontsize=8,
                         )
 
             ax.set_xlabel("Размер данных")
-            ax.set_ylabel("log₁₀(Абсолютная ошибка)")
+            ax.set_ylabel("Absolute error (zero = reference match)")
+            ax.set_yscale("symlog", linthresh=1e-16)
             ax.set_title(scenario.replace("_", " ").title())
             ax.set_xticks(x_pos)
             ax.set_xticklabels(sizes)
@@ -112,7 +118,7 @@ class BenchmarkVisualizer:
             ax.grid(True, alpha=0.3)
 
         # Удаляем пустые подграфики
-        for idx in range(len(scenarios), 6):
+        for idx in range(len(scenarios), rows * 3):
             row = idx // 3
             col = idx % 3
             fig.delaxes(axes[row, col])
@@ -269,8 +275,8 @@ class BenchmarkVisualizer:
                 "Производительность по операциям",
                 "Масштабируемость",
                 "Использование памяти",
-                "Сравнение методов",
-                "Тренды стабильности",
+                "Matches to rounded reference",
+                "Measured ACT absolute errors",
             ),
             specs=[
                 [{"secondary_y": False}, {"secondary_y": False}],
@@ -281,7 +287,14 @@ class BenchmarkVisualizer:
 
         # График 1: Точность по сценариям
         scenarios = list(accuracy_results.keys())[:3]  # Ограничиваем для читаемости
-        methods = ["float64", "kahan", "act"]
+        methods = sorted(
+            {
+                method
+                for records in accuracy_results.values()
+                for record in records
+                for method in record["methods"]
+            }
+        )
 
         for method in methods:
             scenario_errors = []
@@ -294,10 +307,10 @@ class BenchmarkVisualizer:
                     method in mid_result["methods"]
                     and "error" not in mid_result["methods"][method]
                 ):
-                    error = mid_result["methods"][method]["log10_abs_error"]
-                    scenario_errors.append(error if error != -float("inf") else -20)
+                    error = mid_result["methods"][method]["absolute_error"]
+                    scenario_errors.append(error)
                 else:
-                    scenario_errors.append(-20)
+                    scenario_errors.append(None)
 
             fig.add_trace(
                 go.Bar(
@@ -323,12 +336,12 @@ class BenchmarkVisualizer:
             if "act" in size_results:
                 act_times.append(size_results["act"]["time"]["mean"] * 1000)
             else:
-                act_times.append(0)
+                act_times.append(None)
 
             if "float64" in size_results:
                 float64_times.append(size_results["float64"]["time"]["mean"] * 1000)
             else:
-                float64_times.append(0)
+                float64_times.append(None)
 
         fig.add_trace(
             go.Scatter(
@@ -347,7 +360,7 @@ class BenchmarkVisualizer:
                 x=sizes,
                 y=float64_times,
                 mode="lines+markers",
-                name="Float64",
+                name="Python builtin sum (addition)",
                 line=dict(color=self.colors["float64"]),
             ),
             row=1,
@@ -375,12 +388,12 @@ class BenchmarkVisualizer:
             if "act" in size_results:
                 act_memory.append(size_results["act"]["memory"]["allocated_mb"])
             else:
-                act_memory.append(0)
+                act_memory.append(None)
 
             if "float64" in size_results:
                 float64_memory.append(size_results["float64"]["memory"]["allocated_mb"])
             else:
-                float64_memory.append(0)
+                float64_memory.append(None)
 
         fig.add_trace(
             go.Bar(
@@ -406,51 +419,35 @@ class BenchmarkVisualizer:
             col=2,
         )
 
-        # График 5: Сравнение методов (радарная диаграмма)
-        categories = ["Точность", "Скорость", "Память", "Стабильность"]
-
-        # Нормализованные оценки (примерные)
-        act_scores = [0.9, 0.7, 0.6, 0.95]
-        float64_scores = [0.6, 0.95, 0.9, 0.5]
-
+        # Only measured data: ties count for every method that matches the reference.
+        records = [record for group in accuracy_results.values() for record in group]
+        matches = [
+            sum(
+                1
+                for record in records
+                if method in record["methods"]
+                and "error" not in record["methods"][method]
+                and record["methods"][method]["absolute_error"] == 0.0
+            )
+            for method in methods
+        ]
         fig.add_trace(
-            go.Scatterpolar(
-                r=act_scores + [act_scores[0]],
-                theta=categories + [categories[0]],
-                fill="toself",
-                name="ACT",
-                line_color=self.colors["act"],
-            ),
-            row=3,
-            col=1,
+            go.Bar(x=methods, y=matches, name="Reference matches"), row=3, col=1
         )
-
-        fig.add_trace(
-            go.Scatterpolar(
-                r=float64_scores + [float64_scores[0]],
-                theta=categories + [categories[0]],
-                fill="toself",
-                name="Float64",
-                line_color=self.colors["float64"],
-            ),
-            row=3,
-            col=1,
-        )
-
-        # График 6: Тренды стабильности
-        stability_trend = [0.8, 0.85, 0.9, 0.92]  # Примерные данные
-
-        fig.add_trace(
-            go.Scatter(
-                x=sizes,
-                y=stability_trend,
-                mode="lines+markers",
-                name="Стабильность ACT",
-                line=dict(color="green", width=3),
-            ),
-            row=3,
-            col=2,
-        )
+        for scenario, group in accuracy_results.items():
+            fig.add_trace(
+                go.Scatter(
+                    x=[record["size"] for record in group],
+                    y=[
+                        record["methods"].get("act", {}).get("absolute_error")
+                        for record in group
+                    ],
+                    mode="lines+markers",
+                    name=scenario,
+                ),
+                row=3,
+                col=2,
+            )
 
         # Обновляем макет
         fig.update_layout(
@@ -462,7 +459,7 @@ class BenchmarkVisualizer:
 
         # Настройка осей
         fig.update_xaxes(title_text="Сценарии", row=1, col=1)
-        fig.update_yaxes(title_text="log₁₀(Ошибка)", row=1, col=1)
+        fig.update_yaxes(title_text="Absolute error", row=1, col=1)
 
         fig.update_xaxes(title_text="Размер данных", row=1, col=2)
         fig.update_yaxes(title_text="Время (мс)", row=1, col=2)
@@ -474,7 +471,7 @@ class BenchmarkVisualizer:
         fig.update_yaxes(title_text="Память (МБ)", row=2, col=2)
 
         fig.update_xaxes(title_text="Размер данных", row=3, col=2)
-        fig.update_yaxes(title_text="Коэффициент стабильности", row=3, col=2)
+        fig.update_yaxes(title_text="Absolute error", row=3, col=2)
 
         # Сохранение
         if save_path:
@@ -491,7 +488,7 @@ class BenchmarkVisualizer:
         fig, axes = plt.subplots(2, 2, figsize=(16, 12))
         fig.suptitle("Распределение ошибок по методам", fontsize=16, fontweight="bold")
 
-        methods = ["float64", "decimal", "kahan", "act"]
+        methods = ["float64", "math_fsum", "numpy", "act"]
 
         for idx, method in enumerate(methods):
             row = idx // 2
@@ -508,7 +505,7 @@ class BenchmarkVisualizer:
                         and "error" not in test_result["methods"][method]
                     ):
                         error = test_result["methods"][method]["log10_abs_error"]
-                        if error != -float("inf"):
+                        if np.isfinite(error):
                             all_errors.append(error)
 
             if all_errors:
@@ -541,7 +538,7 @@ class BenchmarkVisualizer:
                     label=f"Медиана: {median_error:.2f}",
                 )
 
-                ax.set_xlabel("log₁₀(Абсолютная ошибка)")
+                ax.set_xlabel("log10(Абсолютная ошибка)")
                 ax.set_ylabel("Частота")
                 ax.set_title(f"Распределение ошибок: {method}")
                 ax.legend()
@@ -550,7 +547,7 @@ class BenchmarkVisualizer:
                 ax.text(
                     0.5,
                     0.5,
-                    "Нет данных",
+                    "No nonzero finite errors; inspect reference-match counts",
                     ha="center",
                     va="center",
                     transform=ax.transAxes,
@@ -618,40 +615,26 @@ class BenchmarkVisualizer:
 
 
 def main():
-    """Демонстрация возможностей визуализации."""
-    # Создаем пример данных для демонстрации
-    visualizer = BenchmarkVisualizer()
+    """Generate plots from actual small benchmark measurements."""
+    from benchmarks.accuracy_benchmarks import AccuracyBenchmark
+    from benchmarks.performance_benchmarks import PerformanceBenchmark
 
-    # Пример данных точности
-    sample_accuracy = {
-        "catastrophic_cancellation": [
-            {
-                "size": 1000,
-                "methods": {
-                    "float64": {"log10_abs_error": -5.2},
-                    "kahan": {"log10_abs_error": -8.1},
-                    "act": {"log10_abs_error": -12.3},
-                },
-            }
-        ]
+    accuracy = AccuracyBenchmark()
+    measured_accuracy = {
+        scenario: [accuracy.run_accuracy_test(size, scenario) for size in (100, 1000)]
+        for scenario in ("catastrophic_cancellation", "harmonic_series")
     }
-
-    # Пример данных производительности
-    sample_performance = {
-        "addition": {
-            "size_1000": {
-                "float64": {"time": {"mean": 0.001}, "memory": {"allocated_mb": 0.1}},
-                "act": {"time": {"mean": 0.003}, "memory": {"allocated_mb": 0.3}},
-            }
-        }
+    performance = PerformanceBenchmark()
+    performance.warmup_iterations = 1
+    performance.measurement_iterations = 3
+    measured_performance = {
+        "addition": performance.run_scalability_test("addition", [100, 1000])
     }
-
-    # Создаем демонстрационные графики
-    plots = visualizer.create_summary_report(sample_accuracy, sample_performance)
-
-    print("Демонстрационные графики созданы:")
+    plots = BenchmarkVisualizer().create_summary_report(
+        measured_accuracy, measured_performance
+    )
     for plot_type, path in plots.items():
-        print(f"- {plot_type}: {path}")
+        print(f"{plot_type}: {path}")
 
 
 if __name__ == "__main__":

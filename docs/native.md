@@ -8,12 +8,23 @@ Inputs are one-dimensional real numeric arrays. Paired inputs must have equal
 lengths. They are converted to contiguous native float64 buffers. Nonfinite
 values raise `ValueError`; overflow raises `OverflowError`.
 
+Conversion to float64 can round large integers or wider floating-point inputs
+before a kernel runs. Exact accumulation cannot undo that conversion. Already
+contiguous native float64 arrays need no input copy. The public array functions
+do not accept complex arrays or arbitrary Python iterators directly.
+
 `sum_array` uses sequential Neumaier accumulation. `dot_array` accumulates exact
 products of the represented binary64 inputs and rounds once to nearest-even.
 `exact_sum(values, axis=None)` does the same for sums and `exact_matmul(a, b)`
 for every entry of a matrix product. `gram_pair` computes three independently
 rounded entries in one input pass. Overflow of any Gram entry raises an error
 for the operation.
+
+For `sum_array`, intermediate overflow raises even if later terms would cancel;
+the corrected result is not guaranteed correctly rounded. Its diagnostic is
+`abs(correction) / Operations.COMPENSATION_THRESHOLD`, not a remaining error
+bound. For `dot_array`, exact intermediate products may exceed float64 range;
+only overflow of the final rounded result raises. These are different contracts.
 
 The primary C kernel (v2) multiplies the 53-bit integer significands of each
 pair into a 128-bit bin selected by exponent sum and sign; two bin copies take
