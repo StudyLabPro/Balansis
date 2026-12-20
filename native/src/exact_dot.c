@@ -1,6 +1,7 @@
 /* Copyright (c) 2024-2026 Andrey Tikhonov (XTeam-Pro).
  * AGPL-3.0-only OR commercial license; see LICENSING.md. */
 #include "exact_dot.h"
+#include "exact_internal.h"
 #include <stdint.h>
 #include <string.h>
 #include <limits.h>
@@ -8,8 +9,6 @@
 /* Every finite binary64 product is an integer times 2^-2148, with magnitude
  * <2^2048. At most 2^64-1 products therefore need at most 4260 magnitude
  * bits. Separate positive/negative 4352-bit accumulators cannot overflow. */
-#define LIMBS 136
-#define FRACTION_MASK UINT64_C(0x000fffffffffffff)
 _Static_assert(CHAR_BIT == 8 && sizeof(double) == 8, "8-byte binary64 required");
 _Static_assert(sizeof(size_t) <= 8, "accumulator bound requires <=64-bit size_t");
 
@@ -49,7 +48,7 @@ static int any_below(const uint32_t *a, unsigned bits)
     return tail && (a[whole] & ((UINT32_C(1) << tail) - 1));
 }
 
-static enum balansis_sum_status rounded_difference(
+enum balansis_sum_status balansis_rounded_difference(
     uint32_t *positive, uint32_t *negative, double *result)
 {
     int high = LIMBS - 1;
@@ -99,7 +98,9 @@ static enum balansis_sum_status rounded_difference(
     return BALANSIS_SUM_OK;
 }
 
-enum balansis_sum_status balansis_exact_dot(
+/* Reference kernel (v1): one 32-bit limb update per product. Kept as the
+ * differential oracle of the binned kernel in exact_dot_v2.c. */
+enum balansis_sum_status balansis_exact_dot_v1(
     const void *left, const void *right, size_t n, double *result)
 {
     uint32_t positive[LIMBS] = {0}, negative[LIMBS] = {0};
@@ -117,7 +118,26 @@ enum balansis_sum_status balansis_exact_dot(
         unsigned shift = (ex ? ex - 1 : 0) + (ey ? ey - 1 : 0);
         add_product(((x ^ y) >> 63) ? negative : positive, mx, my, shift);
     }
-    return rounded_difference(positive, negative, result);
+    return balansis_rounded_difference(positive, negative, result);
+}
+
+/* Reference exact sum: v1 accumulation of x_i * 1.0. */
+enum balansis_sum_status balansis_exact_sum_v1(
+    const void *data, size_t n, double *result)
+{
+    uint32_t positive[LIMBS] = {0}, negative[LIMBS] = {0};
+    const unsigned char *a = data;
+    for (size_t i = 0; i < n; ++i) {
+        uint64_t x;
+        memcpy(&x, a + i * sizeof(double), sizeof(x));
+        unsigned ex = (unsigned)((x >> 52) & 2047);
+        if (ex == 2047) return BALANSIS_SUM_NONFINITE;
+        uint64_t mx = (x & FRACTION_MASK) | (ex ? UINT64_C(1) << 52 : 0);
+        if (!mx) continue;
+        add_product((x >> 63) ? negative : positive, mx, UINT64_C(1) << 52,
+                    (ex ? ex - 1 : 0) + 1022);
+    }
+    return balansis_rounded_difference(positive, negative, result);
 }
 
 enum balansis_sum_status balansis_gram_pair(
@@ -144,9 +164,10 @@ enum balansis_sum_status balansis_gram_pair(
                         mx, my, sx + sy);
     }
     /* Norms are nonnegative, so rounded_difference never mutates zero. */
-    enum balansis_sum_status status = rounded_difference(aa, zero, &result[0]);
+    enum balansis_sum_status status =
+        balansis_rounded_difference(aa, zero, &result[0]);
     if (status != BALANSIS_SUM_OK) return status;
-    status = rounded_difference(bb, zero, &result[1]);
+    status = balansis_rounded_difference(bb, zero, &result[1]);
     if (status != BALANSIS_SUM_OK) return status;
-    return rounded_difference(ab_positive, ab_negative, &result[2]);
+    return balansis_rounded_difference(ab_positive, ab_negative, &result[2]);
 }
