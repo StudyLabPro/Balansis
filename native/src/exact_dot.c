@@ -98,10 +98,26 @@ enum balansis_sum_status balansis_rounded_difference(
     return BALANSIS_SUM_OK;
 }
 
+/* Decide directly on the unsigned limb arrays before subtraction or
+ * rounding. A rounded double could already have lost a nonzero sign. */
+static enum balansis_sum_status finish(
+    uint32_t *positive, uint32_t *negative, double *result, int *sign)
+{
+    if (!sign) return balansis_rounded_difference(positive, negative, result);
+    *sign = 0;
+    for (size_t i = LIMBS; i-- > 0;) {
+        if (positive[i] != negative[i]) {
+            *sign = positive[i] > negative[i] ? 1 : -1;
+            break;
+        }
+    }
+    return BALANSIS_SUM_OK;
+}
+
 /* Reference kernel (v1): one 32-bit limb update per product. Kept as the
  * differential oracle of the binned kernel in exact_dot_v2.c. */
-enum balansis_sum_status balansis_exact_dot_v1(
-    const void *left, const void *right, size_t n, double *result)
+static enum balansis_sum_status reduce_dot(
+    const void *left, const void *right, size_t n, double *result, int *sign)
 {
     uint32_t positive[LIMBS] = {0}, negative[LIMBS] = {0};
     const unsigned char *a = left, *b = right;
@@ -118,12 +134,12 @@ enum balansis_sum_status balansis_exact_dot_v1(
         unsigned shift = (ex ? ex - 1 : 0) + (ey ? ey - 1 : 0);
         add_product(((x ^ y) >> 63) ? negative : positive, mx, my, shift);
     }
-    return balansis_rounded_difference(positive, negative, result);
+    return finish(positive, negative, result, sign);
 }
 
 /* Reference exact sum: v1 accumulation of x_i * 1.0. */
-enum balansis_sum_status balansis_exact_sum_v1(
-    const void *data, size_t n, double *result)
+static enum balansis_sum_status reduce_sum(
+    const void *data, size_t n, double *result, int *sign)
 {
     uint32_t positive[LIMBS] = {0}, negative[LIMBS] = {0};
     const unsigned char *a = data;
@@ -137,7 +153,30 @@ enum balansis_sum_status balansis_exact_sum_v1(
         add_product((x >> 63) ? negative : positive, mx, UINT64_C(1) << 52,
                     (ex ? ex - 1 : 0) + 1022);
     }
-    return balansis_rounded_difference(positive, negative, result);
+    return finish(positive, negative, result, sign);
+}
+
+enum balansis_sum_status balansis_exact_dot_v1(
+    const void *left, const void *right, size_t n, double *result)
+{
+    return reduce_dot(left, right, n, result, NULL);
+}
+
+enum balansis_sum_status balansis_exact_sum_v1(
+    const void *data, size_t n, double *result)
+{
+    return reduce_sum(data, n, result, NULL);
+}
+
+enum balansis_sum_status balansis_sum_sign(const void *data, size_t n, int *sign)
+{
+    return reduce_sum(data, n, NULL, sign);
+}
+
+enum balansis_sum_status balansis_dot_sign(
+    const void *left, const void *right, size_t n, int *sign)
+{
+    return reduce_dot(left, right, n, NULL, sign);
 }
 
 enum balansis_sum_status balansis_gram_pair(

@@ -17,6 +17,12 @@ enum balansis_sum_status balansis_exact_dot(
 enum balansis_sum_status balansis_exact_sum(
     const void *data, size_t n, double *result);
 
+/* Exact decision for finite binary64 data. Writes -1, 0 or 1, even
+ * where rounding the result would underflow or overflow. */
+enum balansis_sum_status balansis_sum_sign(const void *data, size_t n, int *sign);
+enum balansis_sum_status balansis_dot_sign(
+    const void *left, const void *right, size_t n, int *sign);
+
 /* Reference kernels (v1): one long-accumulator update per element. Same
  * results and statuses as the primary kernels; kept as differential oracle. */
 enum balansis_sum_status balansis_exact_dot_v1(

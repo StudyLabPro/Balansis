@@ -172,7 +172,50 @@ static PyObject *gram_pair(PyObject *self, PyObject *args)
     return Py_BuildValue("(ddd)", result[0], result[1], result[2]);
 }
 
+static PyObject *sum_sign(PyObject *self, PyObject *input)
+{
+    (void)self;
+    Py_buffer view;
+    if (get_double_buffer(input, &view) < 0) return NULL;
+    size_t n = (size_t)view.len / sizeof(double);
+    int sign = 0;
+    enum balansis_sum_status status;
+    RUN_KERNEL(n, status, balansis_sum_sign(view.buf, n, &sign));
+    PyBuffer_Release(&view);
+    if (status != BALANSIS_SUM_OK) return status_error(status, "sum_sign");
+    return PyLong_FromLong(sign);
+}
+
+static PyObject *dot_sign(PyObject *self, PyObject *args)
+{
+    (void)self;
+    PyObject *left, *right;
+    if (!PyArg_ParseTuple(args, "OO:dot_sign", &left, &right)) return NULL;
+    Py_buffer a, b;
+    if (get_double_buffer(left, &a) < 0) return NULL;
+    if (get_double_buffer(right, &b) < 0) {
+        PyBuffer_Release(&a);
+        return NULL;
+    }
+    if (a.len != b.len) {
+        PyBuffer_Release(&a);
+        PyBuffer_Release(&b);
+        PyErr_SetString(PyExc_ValueError, "dot_sign requires equal lengths");
+        return NULL;
+    }
+    size_t n = (size_t)a.len / sizeof(double);
+    int sign = 0;
+    enum balansis_sum_status status;
+    RUN_KERNEL(n, status, balansis_dot_sign(a.buf, b.buf, n, &sign));
+    PyBuffer_Release(&a);
+    PyBuffer_Release(&b);
+    if (status != BALANSIS_SUM_OK) return status_error(status, "dot_sign");
+    return PyLong_FromLong(sign);
+}
+
 static PyMethodDef methods[] = {
+    {"sum_sign", sum_sign, METH_O, "Sign of exact sum before rounding."},
+    {"dot_sign", dot_sign, METH_VARARGS, "Sign of exact dot before rounding."},
     {"neumaier_sum", neumaier_sum, METH_O,
      "Return (sum, signed correction) for a contiguous native float64 buffer."},
     {"exact_dot", exact_dot, METH_VARARGS,
