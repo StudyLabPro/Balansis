@@ -5,6 +5,7 @@ Input creation and exact oracles are outside timed regions unless named explicit
 """
 
 import argparse
+import ast
 import gc
 import hashlib
 import json
@@ -25,15 +26,20 @@ from balansis import AbsoluteValue, Operations, sum_array
 from balansis.array import native_available
 
 ROOT = Path(__file__).resolve().parents[1]
-NATIVE_SOURCES = [
-    "pyproject.toml",
-    "setup.py",
-    "src/module.c",
-    "src/exact_dot.c",
-    "src/exact_dot.h",
-    "src/neumaier.c",
-    "src/neumaier.h",
-]
+
+
+def native_sources():
+    """The SOURCE_FILES list of native/setup.py, read without running setup()."""
+    tree = ast.parse((ROOT / "native/setup.py").read_text())
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            getattr(target, "id", None) == "SOURCE_FILES" for target in node.targets
+        ):
+            return ast.literal_eval(node.value)
+    raise RuntimeError("native/setup.py does not define SOURCE_FILES")
+
+
+NATIVE_SOURCES = native_sources()
 
 
 def source_hash(base, paths):
