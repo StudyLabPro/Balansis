@@ -1,0 +1,1 @@
+{"cases":10000000,"seed":20261221,"kernel":"v2","mismatches":0,"per_family":[1250000,1250000,1250000,1250000,1250000,1250000,1250000,1250000],"mpfr":"4.2.2","precision":4352,"oracle_mismatches":0,"finite":8578341,"nonfinite":750455,"overflow":671204}
