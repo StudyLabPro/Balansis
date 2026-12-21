@@ -11,7 +11,7 @@
 
 from balansis.algebra.absolute_group import AbsoluteGroup
 from balansis.algebra.eternity_field import EternityField
-from balansis.array import dot_array, gram_pair, pairwise_differences, sum_array
+from balansis.array import dot_array, dot_sign, gram_pair, pairwise_differences, sum_array, sum_sign
 from balansis.compat import CompensatedMatMul, CompensatedSum, StableSoftmax
 from balansis.core.absolute import AbsoluteValue
 from balansis.core.eternity import (
@@ -60,6 +60,8 @@ __all__ = [
     "Operations",
     "RangePolicy",
     "sum_array",
+    "sum_sign",
+    "dot_sign",
     "dot_array",
     "gram_pair",
     "pairwise_differences",

@@ -117,7 +117,7 @@ def gram_pair(
     return _python_dot(left, left), _python_dot(right, right), _python_dot(left, right)
 
 
-def _python_dot(a: NDArray[np.float64], b: NDArray[np.float64]) -> float:
+def _dot_integer(a: NDArray[np.float64], b: NDArray[np.float64]) -> int:
     """Integer reference: all finite binary64 products are multiples of 2^-2148."""
     total = 0
     for left, right in zip(a, b):
@@ -128,8 +128,50 @@ def _python_dot(a: NDArray[np.float64], b: NDArray[np.float64]) -> float:
         ny, dy = y.as_integer_ratio()
         shift = 2148 - (dx.bit_length() - 1) - (dy.bit_length() - 1)
         total += (nx * ny) << shift
+    return total
+
+
+def _python_dot(a: NDArray[np.float64], b: NDArray[np.float64]) -> float:
     # Integer true division rounds once, preserving negative underflow to -0.0.
-    return total / (1 << 2148)
+    return _dot_integer(a, b) / (1 << 2148)
+
+
+def sum_sign(
+    values: ArrayLike, *, backend: Literal["auto", "python", "native"] = "auto"
+) -> int:
+    """Sign of an exact sum of finite binary64 values, even beyond float range.
+
+    Supply the negated threshold as an additional input to compare before
+    rounding. Inputs are converted to binary64 first. An empty sum is zero.
+    """
+    a = _real_float64(values, "sum_sign")
+    if a.ndim != 1:
+        raise ValueError("sum_sign requires a one-dimensional array")
+    kernel = getattr(_kernels, "sum_sign", None)
+    if _check_backend(backend, native_available() and callable(kernel), "sum_sign"):
+        return int(kernel(np.ascontiguousarray(a)))
+    total = 0
+    for item in a:
+        x = float(item)
+        if not math.isfinite(x):
+            raise ValueError("sum_sign requires finite values")
+        mantissa, divisor = x.as_integer_ratio()
+        total += mantissa << (1075 - divisor.bit_length())
+    return (total > 0) - (total < 0)
+
+
+def dot_sign(
+    a: ArrayLike, b: ArrayLike, *, backend: Literal["auto", "python", "native"] = "auto"
+) -> int:
+    """Sign before any product or sum rounding, including underflow to zero."""
+    left, right = _real_float64(a, "dot_sign"), _real_float64(b, "dot_sign")
+    if left.ndim != 1 or right.ndim != 1 or left.size != right.size:
+        raise ValueError("dot_sign requires equal length one-dimensional arrays")
+    kernel = getattr(_kernels, "dot_sign", None)
+    if _check_backend(backend, native_available() and callable(kernel), "dot_sign"):
+        return int(kernel(np.ascontiguousarray(left), np.ascontiguousarray(right)))
+    total = _dot_integer(left, right)
+    return (total > 0) - (total < 0)
 
 
 def dot_array(

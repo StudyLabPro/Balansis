@@ -121,3 +121,22 @@ assert event.saturated
 `raise` rejects a singular result, `propagate` preserves its state, and `saturate`
 replaces infinity with a finite signed limit. An indeterminate result remains
 indeterminate under saturation. [Definitions](../balansis/core/eternity.py).
+
+## Sign before rounding
+
+Use `balansis.sum_sign([x, -y, -r])` to compare the exact difference of the
+represented inputs with a threshold, or `balansis.dot_sign(x, y)` to decide
+the sign of a dot product. Each returns an integer in {-1, 0, 1}. Inputs
+are finite real vectors converted to binary64 first. An exact zero gives
+zero. Even products smaller than the least subnormal and magnitudes beyond
+DBL_MAX retain their signs. Rounding inputs before the call is irreversible.
+
+The companion proof in `formal/BalansisFormal/Decision.lean` concerns a
+different, discrete predicate. For every pair of binary templates discard
+their equal coordinates, count differing positions h and visible votes c
+for the candidate. It wins strictly under every completion and at most e
+visible flips iff c > floor(h / 2) + e. A hidden position may independently
+take either value. The Lean model proves the worst case is attainable and
+relates the count to Boolean masks. It does not establish machine-code
+correctness, membership of an unknown object in a bank, or statistical
+independence of the observations.
