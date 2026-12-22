@@ -1,0 +1,51 @@
+{
+  "protocol": "visibility-v1",
+  "runs": 180,
+  "checkedCurvePoints": 144,
+  "seedPairs": 30,
+  "kernel": "v2",
+  "kernel_source_sha256": "4d3a83bebb12cafc4fc87a30d68c1ba80ab163ca8e3053b88e34d0b46c798ca5",
+  "partial": {
+    "totals": {
+      "independent": {
+        "accepted": 34688,
+        "messages": 0
+      },
+      "peer": {
+        "accepted": 30321,
+        "messages": 57014
+      },
+      "central": {
+        "accepted": 35586,
+        "messages": 69385
+      }
+    },
+    "extraAccepted": -4367,
+    "extraMessages": 57014,
+    "messagesPerExtraCompletion": null,
+    "allowanceMinusMessages": -100684,
+    "withinBudget": false
+  },
+  "full": {
+    "totals": {
+      "independent": {
+        "accepted": 35839,
+        "messages": 0
+      },
+      "peer": {
+        "accepted": 35839,
+        "messages": 0
+      },
+      "central": {
+        "accepted": 35586,
+        "messages": 69385
+      }
+    },
+    "extraAccepted": 0,
+    "extraMessages": 0,
+    "messagesPerExtraCompletion": null,
+    "allowanceMinusMessages": 0,
+    "withinBudget": false
+  },
+  "source_sha256": "e9ec371c30c051e00f3fd1b8e2e6825e8cbd11e27c58c1b3c07088b726596925"
+}
