@@ -25,3 +25,25 @@ failed/missing measurements are gaps, and no accuracy scores are invented.
 The [threshold study](results/threshold-20261222/README.md) compares direct
 and centred decisions on 360 seeded sequences. It includes the
 [frozen protocol](threshold-protocol.md), exact answers and replay commands.
+
+## Independent cost check for Genesis-1
+
+Use a local checkout with the native kernels installed from this revision.
+Pass the complete ANU `visibility-v1` report from the paired Genesis
+experiment. The command reads one local file and writes JSON to stdout.
+
+```bash
+python -m benchmarks.genesis_costs /path/to/visibility-report.json
+```
+
+The audit joins 30 seeds across three policies and two visibility modes,
+checks integer counters, workload pairing and all 144 cumulative points, and
+compares published totals and costs to the rows. Balansis native
+`exact_sum` and `sum_sign` must agree with Python integer arithmetic.
+Peer forwarding qualifies on cost only for a strictly positive completion
+gain and a nonnegative margin of ten times that gain minus extra messages.
+The partial-visibility arm is primary. A valid report with a failed cost
+criterion returns `withinBudget: false`. Invalid inputs exit with an error.
+
+This checks arithmetic on submitted counts. ANU handles event replay and
+the statistical decision. The separate Balansis partner pilot remains open.
