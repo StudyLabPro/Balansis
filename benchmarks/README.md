@@ -21,3 +21,7 @@ oracle. Use the explicit `act_jacobi` example when exploring the alternative SVD
 not the production Balansis or PyTorch optimizers and cannot validate their
 training behavior. `visualization` builds charts from actual measurements;
 failed/missing measurements are gaps, and no accuracy scores are invented.
+
+The [threshold study](results/threshold-20261222/README.md) compares direct
+and centred decisions on 360 seeded sequences. It includes the
+[frozen protocol](threshold-protocol.md), exact answers and replay commands.
