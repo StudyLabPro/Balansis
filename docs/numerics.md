@@ -176,3 +176,30 @@ take either value. The Lean model proves the worst case is attainable and
 relates the count to Boolean masks. It does not establish machine-code
 correctness, membership of an unknown object in a bank, or statistical
 independence of the observations.
+
+## Clock calibration for a sensor grid
+
+`ClockCalibration` uses two bracketing beacons and accepts Python integer
+timestamps. Local and reference timestamps, jitter limits and the grid
+period must use the same unit. The grid starts at reference time zero.
+Local beacon stamps must be exact and the local clock must be affine in
+reference time. Each reference beacon can be wrong by at most
+`beacon_error`. The channel adds bounded timestamp jitter
+`sample_error` in reference units. Both errors are absolute.
+
+```python
+from balansis.clock import ClockCalibration
+
+clock = ClockCalibration(100, 200, 0, 100, beacon_error=1, sample_error=2)
+assert clock.match(122, period=10).slot == 2
+assert clock.match(125, period=10).slot is None
+```
+
+At an interior stamp, linear interpolation uses two nonnegative weights
+whose sum is one. The weighted beacon error therefore cannot exceed
+`beacon_error`. The reported radius adds the channel jitter bound.
+Exact fractions preserve both ends of this closed interval. Only one
+compatible index permits assignment. Zero or several possible indices
+give no match. The caller must check valid index range, drop duplicates
+and ensure the device has actually sampled on this grid. Extrapolation
+raises ValueError. Clock jumps and unbounded drift invalidate the model.
