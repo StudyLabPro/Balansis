@@ -37,3 +37,11 @@ def test_equal_query_cost_and_known_resolution_counts():
             assert result[policy + "_messages"] == 8
             assert result[policy + "_resolved"] == resolved
             assert result[policy + "_wrong"] == 0
+
+
+def test_time_summary_reduces_nanoseconds_before_conversion():
+    from benchmarks.sensor_clock_study import timing
+
+    actual = timing({"packets": 3}, [(20, 2), (13, 3), (24, 9)])
+    assert actual["raw_abs_ms"]["mean"] == 57 / 3_000_000
+    assert actual["corrected_abs_ms"]["mean"] == 14 / 3_000_000

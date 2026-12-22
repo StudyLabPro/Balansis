@@ -134,14 +134,15 @@ def score(name, originals, data, schedule, channels):
 
 
 def timing(counts, errors):
-    raw, corrected = np.array(errors, dtype=np.float64).T / MS
+    raw, corrected = np.array(errors, dtype=np.int64).T
     require(len(raw) == counts["packets"], "incomplete timing data")
     result = dict(counts)
     for key, values in (("raw", raw), ("corrected", corrected)):
         result[key + "_abs_ms"] = {
-            "mean": float(values.mean()),
-            "p95": float(np.quantile(values, 0.95)),
-            "max": float(values.max()),
+            # Reduce integer nanoseconds before conversion to milliseconds.
+            "mean": int(values.sum()) / (MS * len(values)),
+            "p95": float(np.quantile(values, 0.95)) / MS,
+            "max": int(values.max()) / MS,
         }
     return result
 
