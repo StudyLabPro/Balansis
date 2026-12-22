@@ -3,7 +3,7 @@
 import importlib
 import math
 from types import ModuleType
-from typing import Literal
+from typing import Literal, NamedTuple
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -136,6 +136,12 @@ def _python_dot(a: NDArray[np.float64], b: NDArray[np.float64]) -> float:
     return _dot_integer(a, b) / (1 << 2148)
 
 
+def _units(x: float) -> int:
+    # Every finite binary64 value is an integer multiple of 2**-1074.
+    mantissa, divisor = x.as_integer_ratio()
+    return mantissa << (1075 - divisor.bit_length())
+
+
 def sum_sign(
     values: ArrayLike, *, backend: Literal["auto", "python", "native"] = "auto"
 ) -> int:
@@ -149,15 +155,108 @@ def sum_sign(
         raise ValueError("sum_sign requires a one-dimensional array")
     kernel = getattr(_kernels, "sum_sign", None)
     if _check_backend(backend, native_available() and callable(kernel), "sum_sign"):
+        assert callable(kernel)
         return int(kernel(np.ascontiguousarray(a)))
     total = 0
     for item in a:
         x = float(item)
         if not math.isfinite(x):
             raise ValueError("sum_sign requires finite values")
-        mantissa, divisor = x.as_integer_ratio()
-        total += mantissa << (1075 - divisor.bit_length())
+        total += _units(x)
     return (total > 0) - (total < 0)
+
+
+def _finite_scalar(x: float) -> float:
+    if isinstance(x, (bool, np.bool_)) or not isinstance(
+        x, (int, float, np.integer, np.floating)
+    ):
+        raise TypeError("expected a real scalar")
+    value = float(x)
+    if not math.isfinite(value):
+        raise ValueError("expected a finite scalar")
+    return value
+
+
+class SumBounds(NamedTuple):
+    """Rounded observed sum and outward bounds on the full signal."""
+
+    observed_sum: float
+    lower: float
+    upper: float
+    missing: int
+
+    def exceeds(self, threshold: float) -> bool | None:
+        """Return the strict decision if certified, or None if inconclusive."""
+        limit = _finite_scalar(threshold)
+        if self.lower > limit:
+            return True
+        if self.upper <= limit:
+            return False
+        return None
+
+
+def _outward(total: int, *, upper: bool) -> float:
+    # Division rounds to nearest. One adjacent float is sufficient when
+    # the rounded candidate lies on the wrong side of the exact endpoint.
+    value = total / (1 << 1074)
+    rounded = _units(value)
+    if upper and rounded < total:
+        value = math.nextafter(value, math.inf)
+    elif not upper and rounded > total:
+        value = math.nextafter(value, -math.inf)
+    if not math.isfinite(value):
+        raise OverflowError("bounded_sum requires finite binary64 bounds")
+    return value
+
+
+def bounded_sum(
+    values: ArrayLike, *, minimum: float, maximum: float, absolute_error: float = 0.0
+) -> SumBounds:
+    """Bound the full sum of a one-dimensional array with NaN gaps.
+
+    Every true value must lie in [minimum, maximum]. A nonmissing reading
+    additionally constrains it to the reading plus or minus absolute_error.
+    These assumptions apply after conversion of all inputs to binary64.
+    The reported sum covers only the received readings. It may lie outside
+    the full interval, for example when missing contributions are positive.
+
+    Accumulate exact endpoints in integer units, rounding outwards once.
+    Reject infinite readings, inconsistent constraints and masked arrays.
+    Raise OverflowError if finite binary64 outputs are impossible.
+    """
+    lo = _units(_finite_scalar(minimum))
+    hi = _units(_finite_scalar(maximum))
+    error = _units(_finite_scalar(absolute_error))
+    if lo > hi or error < 0:
+        raise ValueError("invalid sensor limits or negative absolute_error")
+    if np.ma.isMaskedArray(values):
+        raise TypeError("encode missing readings with NaN instead of a masked array")
+    readings = _real_float64(values, "bounded_sum")
+    if readings.ndim != 1:
+        raise ValueError("bounded_sum requires a one-dimensional array")
+    observed = lower = upper = missing = 0
+    for i, item in enumerate(readings):
+        x = float(item)
+        if math.isnan(x):
+            missing += 1
+            lower += lo
+            upper += hi
+            continue
+        if not math.isfinite(x):
+            raise ValueError(f"infinite reading at index {i}")
+        reading = _units(x)
+        a, b = max(lo, reading - error), min(hi, reading + error)
+        if a > b:
+            raise ValueError(f"infeasible reading at index {i}")
+        observed += reading
+        lower += a
+        upper += b
+    return SumBounds(
+        observed / (1 << 1074),
+        _outward(lower, upper=False),
+        _outward(upper, upper=True),
+        missing,
+    )
 
 
 def dot_sign(
@@ -169,6 +268,7 @@ def dot_sign(
         raise ValueError("dot_sign requires equal length one-dimensional arrays")
     kernel = getattr(_kernels, "dot_sign", None)
     if _check_backend(backend, native_available() and callable(kernel), "dot_sign"):
+        assert callable(kernel)
         return int(kernel(np.ascontiguousarray(left), np.ascontiguousarray(right)))
     total = _dot_integer(left, right)
     return (total > 0) - (total < 0)

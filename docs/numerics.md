@@ -52,6 +52,42 @@ split minimises the largest group that can remain after a reliable answer.
 An empty sample offers no such choice. The quotient describes the candidate
 bank alone and gives no estimate of the reliability of a human answer.
 
+## Bounded sums of sensor readings
+
+`bounded_sum` works on a one-dimensional array, with an explicit NaN for
+each missing reading. The caller must supply valid finite lower and upper
+limits on each true value, plus a nonnegative bound on each reporting
+error. For example, when rounding to the nearest multiple of 0.25 the
+absolute rounding error is at most 0.125.
+
+```python
+from math import nan
+from balansis import bounded_sum
+
+s = bounded_sum([2.0, nan], minimum=1.0, maximum=3.0, absolute_error=0.125)
+assert s.observed_sum == 2.0 and s.missing == 1
+assert (s.lower, s.upper) == (2.875, 5.125)
+assert s.exceeds(2.5) is True
+assert s.exceeds(4.0) is None
+assert s.exceeds(5.125) is False
+```
+
+For every received x the interval is the intersection of [x−error,x+error]
+with the sensor limits. A missing sample uses the full range. Under these
+independent constraints both extreme sums are attainable by selecting
+every lower or every upper endpoint. Integer arithmetic in units of
+2⁻¹⁰⁷⁴ keeps all operations exact on the represented binary64 inputs.
+Each extreme rounds once outwards. The observed sum rounds to nearest
+with ties to even. It omits missing values and can lie outside the
+interval. Conversion to binary64 may lose information before computation.
+Inconsistent intervals and infinite inputs raise ValueError. An output
+outside finite binary64 range raises OverflowError.
+
+A strict threshold decision is certified only if the entire enclosure
+is above the threshold or entirely at or below it. An inconclusive
+result may reflect the width of one binary64 step. Incorrect sensor
+limits or an underestimated reporting error invalidate the guarantee.
+
 ## Directed pairwise differences
 
 `pairwise_differences(values)` returns two square float64 matrices. At row
