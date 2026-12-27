@@ -1,0 +1,458 @@
+{
+  "protocol": "bit-budget-v1",
+  "power_zip_sha256": "9f84b46ade8a2d8e1286ec4b2b6c2987a45a755c59f263be3b3b3d10dfbda3ff",
+  "excluded_power_windows": 102,
+  "genesis_runs": 36,
+  "genesis_rows_sha256": "7632a9f661f2c0361b662d70b0554b4d61aded75b83599dffc9693495ed0f7b4",
+  "genesis_events": 646643,
+  "per_exchange_bits": 72,
+  "records": 2610,
+  "cases": 10440,
+  "sources": {
+    "power_kw": {
+      "complete": {
+        "cases": 2538,
+        "positive": 1047,
+        "initial": {
+          "certified": 2210,
+          "abstentions": 328,
+          "certificate_errors": 0,
+          "point_errors": 26
+        }
+      },
+      "quarter": {
+        "cases": 2538,
+        "positive": 1047,
+        "initial": {
+          "certified": 548,
+          "abstentions": 1990,
+          "certificate_errors": 0,
+          "point_errors": 301
+        },
+        "extra_bits_per_arm": 143280,
+        "precision": {
+          "certified": 778,
+          "abstentions": 1760,
+          "certificate_errors": 0,
+          "point_errors": 165,
+          "resolved": 230
+        },
+        "retry": {
+          "certified": 2210,
+          "abstentions": 328,
+          "certificate_errors": 0,
+          "point_errors": 26,
+          "resolved": 1662
+        },
+        "mixed": {
+          "certified": 927,
+          "abstentions": 1611,
+          "certificate_errors": 0,
+          "point_errors": 61,
+          "resolved": 379
+        },
+        "precision_only": 18,
+        "retry_only": 1450
+      },
+      "burst": {
+        "cases": 2538,
+        "positive": 1047,
+        "initial": {
+          "certified": 539,
+          "abstentions": 1999,
+          "certificate_errors": 0,
+          "point_errors": 303
+        },
+        "extra_bits_per_arm": 143928,
+        "precision": {
+          "certified": 786,
+          "abstentions": 1752,
+          "certificate_errors": 0,
+          "point_errors": 162,
+          "resolved": 247
+        },
+        "retry": {
+          "certified": 2210,
+          "abstentions": 328,
+          "certificate_errors": 0,
+          "point_errors": 26,
+          "resolved": 1671
+        },
+        "mixed": {
+          "certified": 926,
+          "abstentions": 1612,
+          "certificate_errors": 0,
+          "point_errors": 61,
+          "resolved": 387
+        },
+        "precision_only": 23,
+        "retry_only": 1447
+      },
+      "peaks": {
+        "cases": 2538,
+        "positive": 1047,
+        "initial": {
+          "certified": 456,
+          "abstentions": 2082,
+          "certificate_errors": 0,
+          "point_errors": 456
+        },
+        "extra_bits_per_arm": 149904,
+        "precision": {
+          "certified": 655,
+          "abstentions": 1883,
+          "certificate_errors": 0,
+          "point_errors": 257,
+          "resolved": 199
+        },
+        "retry": {
+          "certified": 2210,
+          "abstentions": 328,
+          "certificate_errors": 0,
+          "point_errors": 26,
+          "resolved": 1754
+        },
+        "mixed": {
+          "certified": 899,
+          "abstentions": 1639,
+          "certificate_errors": 0,
+          "point_errors": 88,
+          "resolved": 443
+        },
+        "precision_only": 13,
+        "retry_only": 1568
+      },
+      "pooled": {
+        "cases": 7614,
+        "positive": 3141,
+        "initial": {
+          "certified": 1543,
+          "abstentions": 6071,
+          "certificate_errors": 0,
+          "point_errors": 1060
+        },
+        "extra_bits_per_arm": 437112,
+        "precision": {
+          "certified": 2219,
+          "abstentions": 5395,
+          "certificate_errors": 0,
+          "point_errors": 584,
+          "resolved": 676
+        },
+        "retry": {
+          "certified": 6630,
+          "abstentions": 984,
+          "certificate_errors": 0,
+          "point_errors": 78,
+          "resolved": 5087
+        },
+        "mixed": {
+          "certified": 2752,
+          "abstentions": 4862,
+          "certificate_errors": 0,
+          "point_errors": 210,
+          "resolved": 1209
+        },
+        "precision_only": 54,
+        "retry_only": 4465
+      }
+    },
+    "accepted": {
+      "complete": {
+        "cases": 36,
+        "positive": 30,
+        "initial": {
+          "certified": 12,
+          "abstentions": 24,
+          "certificate_errors": 0,
+          "point_errors": 2
+        }
+      },
+      "quarter": {
+        "cases": 36,
+        "positive": 30,
+        "initial": {
+          "certified": 0,
+          "abstentions": 36,
+          "certificate_errors": 0,
+          "point_errors": 30
+        },
+        "extra_bits_per_arm": 2592,
+        "precision": {
+          "certified": 0,
+          "abstentions": 36,
+          "certificate_errors": 0,
+          "point_errors": 30,
+          "resolved": 0
+        },
+        "retry": {
+          "certified": 12,
+          "abstentions": 24,
+          "certificate_errors": 0,
+          "point_errors": 2,
+          "resolved": 12
+        },
+        "mixed": {
+          "certified": 0,
+          "abstentions": 36,
+          "certificate_errors": 0,
+          "point_errors": 27,
+          "resolved": 0
+        },
+        "precision_only": 0,
+        "retry_only": 12
+      },
+      "burst": {
+        "cases": 36,
+        "positive": 30,
+        "initial": {
+          "certified": 0,
+          "abstentions": 36,
+          "certificate_errors": 0,
+          "point_errors": 30
+        },
+        "extra_bits_per_arm": 2592,
+        "precision": {
+          "certified": 0,
+          "abstentions": 36,
+          "certificate_errors": 0,
+          "point_errors": 30,
+          "resolved": 0
+        },
+        "retry": {
+          "certified": 12,
+          "abstentions": 24,
+          "certificate_errors": 0,
+          "point_errors": 2,
+          "resolved": 12
+        },
+        "mixed": {
+          "certified": 0,
+          "abstentions": 36,
+          "certificate_errors": 0,
+          "point_errors": 6,
+          "resolved": 0
+        },
+        "precision_only": 0,
+        "retry_only": 12
+      },
+      "peaks": {
+        "cases": 36,
+        "positive": 30,
+        "initial": {
+          "certified": 0,
+          "abstentions": 36,
+          "certificate_errors": 0,
+          "point_errors": 30
+        },
+        "extra_bits_per_arm": 2592,
+        "precision": {
+          "certified": 0,
+          "abstentions": 36,
+          "certificate_errors": 0,
+          "point_errors": 30,
+          "resolved": 0
+        },
+        "retry": {
+          "certified": 12,
+          "abstentions": 24,
+          "certificate_errors": 0,
+          "point_errors": 2,
+          "resolved": 12
+        },
+        "mixed": {
+          "certified": 0,
+          "abstentions": 36,
+          "certificate_errors": 0,
+          "point_errors": 30,
+          "resolved": 0
+        },
+        "precision_only": 0,
+        "retry_only": 12
+      },
+      "pooled": {
+        "cases": 108,
+        "positive": 90,
+        "initial": {
+          "certified": 0,
+          "abstentions": 108,
+          "certificate_errors": 0,
+          "point_errors": 90
+        },
+        "extra_bits_per_arm": 7776,
+        "precision": {
+          "certified": 0,
+          "abstentions": 108,
+          "certificate_errors": 0,
+          "point_errors": 90,
+          "resolved": 0
+        },
+        "retry": {
+          "certified": 36,
+          "abstentions": 72,
+          "certificate_errors": 0,
+          "point_errors": 6,
+          "resolved": 36
+        },
+        "mixed": {
+          "certified": 0,
+          "abstentions": 108,
+          "certificate_errors": 0,
+          "point_errors": 63,
+          "resolved": 0
+        },
+        "precision_only": 0,
+        "retry_only": 36
+      }
+    },
+    "messages": {
+      "complete": {
+        "cases": 36,
+        "positive": 18,
+        "initial": {
+          "certified": 36,
+          "abstentions": 0,
+          "certificate_errors": 0,
+          "point_errors": 0
+        }
+      },
+      "quarter": {
+        "cases": 36,
+        "positive": 18,
+        "initial": {
+          "certified": 17,
+          "abstentions": 19,
+          "certificate_errors": 0,
+          "point_errors": 0
+        },
+        "extra_bits_per_arm": 1368,
+        "precision": {
+          "certified": 17,
+          "abstentions": 19,
+          "certificate_errors": 0,
+          "point_errors": 1,
+          "resolved": 0
+        },
+        "retry": {
+          "certified": 36,
+          "abstentions": 0,
+          "certificate_errors": 0,
+          "point_errors": 0,
+          "resolved": 19
+        },
+        "mixed": {
+          "certified": 17,
+          "abstentions": 19,
+          "certificate_errors": 0,
+          "point_errors": 0,
+          "resolved": 0
+        },
+        "precision_only": 0,
+        "retry_only": 19
+      },
+      "burst": {
+        "cases": 36,
+        "positive": 18,
+        "initial": {
+          "certified": 18,
+          "abstentions": 18,
+          "certificate_errors": 0,
+          "point_errors": 0
+        },
+        "extra_bits_per_arm": 1296,
+        "precision": {
+          "certified": 18,
+          "abstentions": 18,
+          "certificate_errors": 0,
+          "point_errors": 0,
+          "resolved": 0
+        },
+        "retry": {
+          "certified": 36,
+          "abstentions": 0,
+          "certificate_errors": 0,
+          "point_errors": 0,
+          "resolved": 18
+        },
+        "mixed": {
+          "certified": 18,
+          "abstentions": 18,
+          "certificate_errors": 0,
+          "point_errors": 0,
+          "resolved": 0
+        },
+        "precision_only": 0,
+        "retry_only": 18
+      },
+      "peaks": {
+        "cases": 36,
+        "positive": 18,
+        "initial": {
+          "certified": 0,
+          "abstentions": 36,
+          "certificate_errors": 0,
+          "point_errors": 18
+        },
+        "extra_bits_per_arm": 2592,
+        "precision": {
+          "certified": 0,
+          "abstentions": 36,
+          "certificate_errors": 0,
+          "point_errors": 18,
+          "resolved": 0
+        },
+        "retry": {
+          "certified": 36,
+          "abstentions": 0,
+          "certificate_errors": 0,
+          "point_errors": 0,
+          "resolved": 36
+        },
+        "mixed": {
+          "certified": 12,
+          "abstentions": 24,
+          "certificate_errors": 0,
+          "point_errors": 6,
+          "resolved": 12
+        },
+        "precision_only": 0,
+        "retry_only": 36
+      },
+      "pooled": {
+        "cases": 108,
+        "positive": 54,
+        "initial": {
+          "certified": 35,
+          "abstentions": 73,
+          "certificate_errors": 0,
+          "point_errors": 18
+        },
+        "extra_bits_per_arm": 5256,
+        "precision": {
+          "certified": 35,
+          "abstentions": 73,
+          "certificate_errors": 0,
+          "point_errors": 19,
+          "resolved": 0
+        },
+        "retry": {
+          "certified": 108,
+          "abstentions": 0,
+          "certificate_errors": 0,
+          "point_errors": 0,
+          "resolved": 73
+        },
+        "mixed": {
+          "certified": 47,
+          "abstentions": 61,
+          "certificate_errors": 0,
+          "point_errors": 6,
+          "resolved": 12
+        },
+        "precision_only": 0,
+        "retry_only": 73
+      }
+    }
+  },
+  "ledger_sha256": "f6e5cf06253700f95a08b49df5cde19b00470ac73467ffa3aca9cf3e08d3dc86"
+}
