@@ -33,24 +33,35 @@ class StrictBuildExt(build_ext):
         super().build_extensions()
 
 
-source_hash = hashlib.sha256()
-for name in [
+# Every file that determines the compiled kernel; benchmarks read this list to
+# verify that the installed binary was built from the checked-out sources.
+SOURCE_FILES = [
     "pyproject.toml",
     "setup.py",
     "src/module.c",
     "src/exact_dot.c",
     "src/exact_dot.h",
+    "src/exact_dot_v2.c",
+    "src/exact_internal.h",
     "src/neumaier.c",
     "src/neumaier.h",
-]:
+]
+
+source_hash = hashlib.sha256()
+for name in SOURCE_FILES:
     source_hash.update(name.encode() + b"\0" + Path(name).read_bytes())
 
 setup(
     ext_modules=[
         Extension(
             "_balansis_kernels",
-            ["src/module.c", "src/neumaier.c", "src/exact_dot.c"],
-            depends=["src/neumaier.h", "src/exact_dot.h"],
+            [
+                "src/module.c",
+                "src/neumaier.c",
+                "src/exact_dot.c",
+                "src/exact_dot_v2.c",
+            ],
+            depends=["src/neumaier.h", "src/exact_dot.h", "src/exact_internal.h"],
             define_macros=[
                 ("BALANSIS_SOURCE_SHA256", '"' + source_hash.hexdigest() + '"')
             ],

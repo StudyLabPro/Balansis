@@ -1,4 +1,6 @@
 import ACT
+import BalansisFormal.ExactBins
+import BalansisFormal.Decision
 
 namespace FormalAudit
 
@@ -74,3 +76,16 @@ noncomputable def eternalRatioFieldWitness : Field ACT.EternalRatio :=
   ACT.EternalRatio.eternal_ratio_field
 
 end FormalAudit
+
+#print axioms BalansisFormal.ExactBins.product_lt
+#print axioms BalansisFormal.ExactBins.lane_size
+#print axioms BalansisFormal.ExactBins.sum_bound
+#print axioms BalansisFormal.ExactBins.bin_lt
+#print axioms BalansisFormal.ExactBins.fold_exact
+#print axioms BalansisFormal.ExactBins.limb_capacity
+#print axioms BalansisFormal.Decision.lower
+#print axioms BalansisFormal.Decision.attain
+#print axioms BalansisFormal.Decision.certificate
+#print axioms BalansisFormal.Decision.bank
+#print axioms BalansisFormal.Decision.masks
+#print axioms BalansisFormal.Decision.masked_certificate

@@ -10,6 +10,13 @@ to `ℝ`. The field, order, metric, completeness and continuity constructions us
 these maps. The extended-ratio definitions give case-based arithmetic and
 singular policies.
 
+These are mathematical models over real numbers and explicitly defined states.
+They are not proofs that Python floats obey real-number field laws or that the
+Python/C implementations refine the Lean model. Runtime tests provide concrete
+semantic comparisons; they do not establish a formal implementation proof.
+In particular, floating-point rounding, kernel memory safety, compensation
+thresholds and complete matrix algorithms are outside that proof claim.
+
 ```bash
 cd formal
 lake build BalansisFormal ACT

@@ -1,8 +1,15 @@
 # Preparing Balansis 1.2.0
 
 The release consists of the Python library and its optional native kernels.
-Package versions are declared in `pyproject.toml`, `balansis/__init__.py` and
-`native/pyproject.toml`. TNSIM has separate metadata in `tnsim/setup.py`.
+The Python library version is 1.2.0 in `pyproject.toml` and
+`balansis/__init__.py`. The optional `balansis-kernels` distribution has its own
+version, 0.3.0, in `native/pyproject.toml`; its extension API version is a separate
+compatibility value. These versions need not match. TNSIM has separate metadata
+in `tnsim/setup.py`.
+
+This document describes the candidate in the current source checkout. Verify
+the chosen tag, artifacts and available APIs before assuming that a published
+release or another branch contains it.
 
 1. Run the checks in [Development](development.md).
 2. Build the Python wheel and sdist with `python -m build`.

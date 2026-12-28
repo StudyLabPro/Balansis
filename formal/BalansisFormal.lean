@@ -7,3 +7,5 @@ import BalansisFormal.EternalRatio
 import BalansisFormal.ExtendedRatio
 import BalansisFormal.Algebra
 import BalansisFormal.Analysis
+import BalansisFormal.ExactBins
+import BalansisFormal.Decision

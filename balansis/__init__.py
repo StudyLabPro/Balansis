@@ -11,7 +11,16 @@
 
 from balansis.algebra.absolute_group import AbsoluteGroup
 from balansis.algebra.eternity_field import EternityField
-from balansis.array import dot_array, gram_pair, sum_array
+from balansis.array import (
+    SumBounds,
+    bounded_sum,
+    dot_array,
+    dot_sign,
+    gram_pair,
+    pairwise_differences,
+    sum_array,
+    sum_sign,
+)
 from balansis.compat import CompensatedMatMul, CompensatedSum, StableSoftmax
 from balansis.core.absolute import AbsoluteValue
 from balansis.core.eternity import (
@@ -20,13 +29,14 @@ from balansis.core.eternity import (
     SingularArithmeticEvent,
     SingularPolicy,
 )
-from balansis.core.operations import Operations
+from balansis.core.operations import Operations, RangePolicy
+from balansis.evidence import evidence_balance
 from balansis.logic.compensator import Compensator
 from balansis.sets.eternal_set import EternalSet
 from balansis.sets.generators import grandis_generator, harmonic_generator
 from balansis.sets.resolver import global_compensate
 
-__version__ = "1.2.0"
+__version__ = "1.3.0.dev0"
 __author__ = "Andrey Tikhonov (XTeam-Pro)"
 __email__ = "andrew@xteam.pro"
 __license__ = (
@@ -57,9 +67,16 @@ __all__ = [
     "SingularPolicy",
     "SingularArithmeticEvent",
     "Operations",
+    "RangePolicy",
+    "SumBounds",
+    "bounded_sum",
     "sum_array",
+    "sum_sign",
+    "dot_sign",
     "dot_array",
     "gram_pair",
+    "pairwise_differences",
+    "evidence_balance",
     "Compensator",
     "AbsoluteGroup",
     "EternityField",

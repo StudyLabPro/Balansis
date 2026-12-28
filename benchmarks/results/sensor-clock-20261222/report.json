@@ -1,0 +1,183 @@
+{
+  "protocol": "sensor-clock-v1",
+  "status": "preliminary",
+  "stage_one_partner_comparison": "pending",
+  "source": "CTTC 2022 DOI 10.5281/zenodo.5996710, simulated clocks and replicas",
+  "reader_sha256": "16b286a7ad787a2931493dfdd813e9cb38ca7f60f481dc38cc98a28c5f1b608d",
+  "archives": 62,
+  "records": 233,
+  "samples": 361248,
+  "timing": {
+    "scheduled": 662289,
+    "lost": 66503,
+    "packets": 595786,
+    "raw_false": 587570,
+    "corrected_false": 33734,
+    "paired": 526242,
+    "false_pairs": 0,
+    "error_ns": 910800091656,
+    "raw_abs_ms": {
+      "mean": 23.449313968774025,
+      "p95": 40.935925,
+      "max": 51.898
+    },
+    "corrected_abs_ms": {
+      "mean": 1.528736982164737,
+      "p95": 5.10581225,
+      "max": 6.1
+    }
+  },
+  "by_stride": {
+    "1": {
+      "scheduled": 361248,
+      "lost": 36409,
+      "packets": 324839,
+      "raw_false": 321382,
+      "corrected_false": 17777,
+      "paired": 288095,
+      "false_pairs": 0,
+      "error_ns": 493168438915,
+      "raw_abs_ms": {
+        "mean": 23.709532025895907,
+        "p95": 41.03485,
+        "max": 51.318
+      },
+      "corrected_abs_ms": {
+        "mean": 1.518193440181136,
+        "p95": 5.1,
+        "max": 6.1
+      }
+    },
+    "2": {
+      "scheduled": 180619,
+      "packets": 162509,
+      "raw_false": 159261,
+      "corrected_false": 8973,
+      "paired": 144149,
+      "false_pairs": 0,
+      "lost": 18110,
+      "error_ns": 240961214441,
+      "raw_abs_ms": {
+        "mean": 23.071786434597467,
+        "p95": 40.97460000000001,
+        "max": 51.898
+      },
+      "corrected_abs_ms": {
+        "mean": 1.4827561208363844,
+        "p95": 5.1,
+        "max": 6.1
+      }
+    },
+    "3": {
+      "scheduled": 120422,
+      "packets": 108438,
+      "raw_false": 106927,
+      "corrected_false": 6984,
+      "paired": 93998,
+      "false_pairs": 0,
+      "lost": 11984,
+      "error_ns": 176670438300,
+      "raw_abs_ms": {
+        "mean": 23.23557569062506,
+        "p95": 40.4907645,
+        "max": 51.26705
+      },
+      "corrected_abs_ms": {
+        "mean": 1.629229959054944,
+        "p95": 5.223090399999994,
+        "max": 6.1
+      }
+    }
+  },
+  "decisions": {
+    "windows": 11189,
+    "positive": 119,
+    "initial_decided": 0,
+    "initial_wrong": 0,
+    "random_messages": 44756,
+    "random_recovered": 10830,
+    "random_decided": 2314,
+    "random_wrong": 0,
+    "random_resolved": 2314,
+    "scheduled_messages": 44756,
+    "scheduled_recovered": 17843,
+    "scheduled_decided": 7098,
+    "scheduled_wrong": 0,
+    "scheduled_resolved": 7098,
+    "synchronized_messages": 44756,
+    "synchronized_recovered": 19364,
+    "synchronized_decided": 8333,
+    "synchronized_wrong": 0,
+    "synchronized_resolved": 8333
+  },
+  "rates": {
+    "mean_abs_ms": 1.528736982164737,
+    "raw_false_pct": 98.6209813590786,
+    "corrected_false_pct": 5.662100150053878,
+    "paired_pct": 88.32735243862729,
+    "initial_decided_pct": 0.0,
+    "random_decided_pct": 20.68102600768612,
+    "random_resolved_pct": 20.68102600768612,
+    "scheduled_decided_pct": 63.437304495486636,
+    "scheduled_resolved_pct": 63.437304495486636,
+    "synchronized_decided_pct": 74.47493073554384,
+    "synchronized_resolved_pct": 74.47493073554384,
+    "gain_over_random_pp": 53.793904727857715,
+    "gain_over_scheduled_pp": 11.037626240057199
+  },
+  "paired_file_bootstrap_95": {
+    "mean_abs_ms": [
+      1.4847090176130422,
+      1.5738438778641106
+    ],
+    "raw_false_pct": [
+      98.21852242051548,
+      98.98958208745861
+    ],
+    "corrected_false_pct": [
+      5.334688482488125,
+      5.9879920506616005
+    ],
+    "paired_pct": [
+      87.64933874366842,
+      89.00869780364712
+    ],
+    "initial_decided_pct": [
+      0.0,
+      0.0
+    ],
+    "random_decided_pct": [
+      19.80858674889633,
+      21.52132595042305
+    ],
+    "random_resolved_pct": [
+      19.80858674889633,
+      21.52132595042305
+    ],
+    "scheduled_decided_pct": [
+      61.79156307551615,
+      65.06859408127052
+    ],
+    "scheduled_resolved_pct": [
+      61.79156307551615,
+      65.06859408127052
+    ],
+    "synchronized_decided_pct": [
+      72.94889963552646,
+      75.99329561934827
+    ],
+    "synchronized_resolved_pct": [
+      72.94889963552646,
+      75.99329561934827
+    ],
+    "gain_over_random_pp": [
+      52.62063437929821,
+      54.94880726271677
+    ],
+    "gain_over_scheduled_pp": [
+      10.209671908617967,
+      11.817266771302691
+    ]
+  },
+  "uncompressed_records_sha256": "1763f3caf4725c7578ce20f351621e20f06ccf06eecdb4085b13826642694818"
+}

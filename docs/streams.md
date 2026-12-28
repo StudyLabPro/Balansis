@@ -21,3 +21,9 @@ assert all(v.is_absolute() for v in islice(global_compensate(positive, negative)
 bounded number of terms and returns nonzero residuals. `stream_compensate`
 accepts a pair-count limit; `convergence_detector` looks for a window of small
 terms. [Source](../balansis/sets).
+
+An `is_infinite` flag describes the source; computation still inspects finitely
+many terms. A small term or residual in a finite sample is not proof that an
+infinite series converges. For example, harmonic terms tend to zero while the
+harmonic series diverges. Pairwise cancellation with a negated stream describes
+that pairing order, not a general rule for rearranging divergent series.

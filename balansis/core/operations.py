@@ -15,6 +15,7 @@ are designed around the Absolute Compensation Theory (ACT) principles.
 """
 
 import math
+from enum import Enum
 from typing import List, Literal, Optional, Tuple, Union, cast
 
 from .absolute import AbsoluteValue
@@ -37,6 +38,35 @@ ExtendedDivideResult = Tuple[
 PolicyDivideResult = Tuple[ExtendedRatio, float, Optional[SingularArithmeticEvent]]
 
 
+class RangePolicy(str, Enum):
+    """Range handling for :class:`Operations` results.
+
+    ``STRICT`` (the default) returns the binary64 result of the operation on the
+    represented operands: tiny results are kept (gradual underflow) and a
+    result that overflows binary64 raises :class:`OverflowError`.
+
+    ``LEGACY`` reproduces the pre-1.3 ACT heuristics and must be requested
+    explicitly: nonzero results below ``COMPENSATION_THRESHOLD`` (1e-15) become
+    Absolute and results above ``OVERFLOW_THRESHOLD`` (1e100) saturate there
+    with a logarithmic diagnostic. Both rules change values, so they are not
+    applied unless asked for.
+    """
+
+    STRICT = "strict"
+    LEGACY = "legacy"
+
+
+def _is_legacy(range_policy: "RangePolicy | str") -> bool:
+    return RangePolicy(range_policy) is RangePolicy.LEGACY
+
+
+def _overflow(operation: str) -> OverflowError:
+    return OverflowError(
+        f"{operation} overflows binary64; pass range_policy=RangePolicy.LEGACY "
+        "to saturate at OVERFLOW_THRESHOLD instead"
+    )
+
+
 class Operations:
     """Core operations implementing Absolute Compensation Theory.
 
@@ -49,6 +79,10 @@ class Operations:
     - >1.0 indicates accumulated compensation (overflow, Kahan correction, etc.).
     - <1.0 indicates near-Absolute / underflow detection.
     - 0.0 indicates the result was forced to Absolute (multiplicative identity broken).
+
+    Values never depend on these diagnostics. Rules that change values (flush
+    to Absolute below ``COMPENSATION_THRESHOLD``, saturation at
+    ``OVERFLOW_THRESHOLD``) apply only with ``range_policy=RangePolicy.LEGACY``.
     """
 
     # Mathematical constants for ACT
@@ -59,18 +93,26 @@ class Operations:
 
     @staticmethod
     def compensated_add(
-        a: AbsoluteValue, b: AbsoluteValue, compensation_factor: float = 1.0
+        a: AbsoluteValue,
+        b: AbsoluteValue,
+        compensation_factor: float = 1.0,
+        *,
+        range_policy: RangePolicy | str = RangePolicy.STRICT,
     ) -> CompensatedResult:
         """Perform compensated addition of two AbsoluteValues.
 
-        Opposite operands with equal represented magnitudes cancel to Absolute.
-        Distinct, nearly equal magnitudes retain their represented difference.
+        The value is the correctly rounded binary64 sum of the represented
+        operands. Opposite operands with equal magnitudes cancel to Absolute;
+        distinct, nearly equal magnitudes retain their exact difference.
         Information rounded away before construction cannot be recovered here.
 
         The compensation factor is a diagnostic, not an additive correction or
         a rigorous error bound. Exact cancellation retains the
         legacy ``compensation_factor * STABILITY_FACTOR`` diagnostic; nonzero
         near-cancellation scales it by the ratio of magnitude to difference.
+        A sum that overflows binary64 raises OverflowError. Only
+        ``RangePolicy.LEGACY`` turns nonzero sums below
+        ``COMPENSATION_THRESHOLD`` into Absolute.
         """
         # Detect catastrophic cancellation: opposite directions and close magnitudes.
         if a.direction != b.direction and a.magnitude > 0 and b.magnitude > 0:
@@ -91,12 +133,16 @@ class Operations:
                 )
                 return AbsoluteValue(magnitude=residual, direction=winner), compensation
 
-        # Standard addition
-        result = a + b
+        # Standard addition: one IEEE-754 operation, correctly rounded.
+        total = a.to_float() + b.to_float()
+        if math.isinf(total):
+            raise _overflow("compensated_add")
+        result = AbsoluteValue.from_float(total)
 
-        # Result genuinely underflowed
+        # LEGACY only: flush a tiny nonzero sum to Absolute.
         if (
-            result.magnitude < Operations.COMPENSATION_THRESHOLD
+            _is_legacy(range_policy)
+            and result.magnitude < Operations.COMPENSATION_THRESHOLD
             and result.magnitude > 0.0
         ):
             compensated_result = AbsoluteValue.absolute()
@@ -107,57 +153,56 @@ class Operations:
 
     @staticmethod
     def compensated_multiply(
-        a: AbsoluteValue, b: AbsoluteValue, compensation_factor: float = 1.0
+        a: AbsoluteValue,
+        b: AbsoluteValue,
+        compensation_factor: float = 1.0,
+        *,
+        range_policy: RangePolicy | str = RangePolicy.STRICT,
     ) -> CompensatedResult:
-        """Perform compensated multiplication of two AbsoluteValues."""
+        """Perform compensated multiplication of two AbsoluteValues.
+
+        The value is the correctly rounded binary64 product. An overflowing
+        product raises OverflowError and tiny products are kept. Only
+        ``RangePolicy.LEGACY`` saturates at ``OVERFLOW_THRESHOLD`` and turns
+        products below ``COMPENSATION_THRESHOLD`` into Absolute.
+        """
         if a.is_absolute() or b.is_absolute():
             return AbsoluteValue.absolute(), 0.0
 
-        try:
-            result_magnitude = a.magnitude * b.magnitude
-            if math.isinf(result_magnitude):
-                # Both factors finite but product overflowed float64 range
-                log_compensation = (
-                    math.log10(a.magnitude) + math.log10(b.magnitude) - 100.0
-                )
-                return (
-                    AbsoluteValue(
-                        magnitude=Operations.OVERFLOW_THRESHOLD,
-                        direction=cast(Literal[-1, 1], a.direction * b.direction),
-                    ),
-                    log_compensation,
-                )
-        except OverflowError:
+        legacy = _is_legacy(range_policy)
+        result_direction = cast(Literal[-1, 1], a.direction * b.direction)
+        result_magnitude = a.magnitude * b.magnitude
+        if math.isinf(result_magnitude):
+            if not legacy:
+                raise _overflow("compensated_multiply")
+            # Both factors finite but product overflowed float64 range
             log_compensation = math.log10(a.magnitude) + math.log10(b.magnitude) - 100.0
             return (
                 AbsoluteValue(
                     magnitude=Operations.OVERFLOW_THRESHOLD,
-                    direction=cast(Literal[-1, 1], a.direction * b.direction),
+                    direction=result_direction,
                 ),
                 log_compensation,
             )
 
-        result_direction = a.direction * b.direction
-
-        if result_magnitude > Operations.OVERFLOW_THRESHOLD:
+        if legacy and result_magnitude > Operations.OVERFLOW_THRESHOLD:
             log_compensation = math.log10(result_magnitude) - 100.0
             return (
                 AbsoluteValue(
                     magnitude=Operations.OVERFLOW_THRESHOLD,
-                    direction=cast(Literal[-1, 1], result_direction),
+                    direction=result_direction,
                 ),
                 log_compensation,
             )
 
-        if result_magnitude < Operations.COMPENSATION_THRESHOLD:
+        if legacy and result_magnitude < Operations.COMPENSATION_THRESHOLD:
             # Underflow: preserve the lost magnitude in the compensation factor
             return AbsoluteValue.absolute(), result_magnitude
 
+        if result_magnitude == 0.0:
+            return AbsoluteValue.absolute(), 1.0
         return (
-            AbsoluteValue(
-                magnitude=result_magnitude,
-                direction=cast(Literal[-1, 1], result_direction),
-            ),
+            AbsoluteValue(magnitude=result_magnitude, direction=result_direction),
             1.0,
         )
 
@@ -239,12 +284,25 @@ class Operations:
 
     @staticmethod
     def compensated_power(
-        base: AbsoluteValue, exponent: float, compensation_factor: float = 1.0
+        base: AbsoluteValue,
+        exponent: float,
+        compensation_factor: float = 1.0,
+        *,
+        range_policy: RangePolicy | str = RangePolicy.STRICT,
     ) -> CompensatedResult:
-        """Perform compensated exponentiation with overflow/underflow protection."""
+        """Perform compensated exponentiation.
+
+        The value is ``base ** exponent`` evaluated once in binary64 (libm
+        ``pow``). A negative base with a non-integer exponent has no real
+        result and raises ValueError; an overflowing power raises
+        OverflowError. Only ``RangePolicy.LEGACY`` maps those cases to Absolute
+        or to the saturated ``OVERFLOW_THRESHOLD`` and flushes results below
+        ``COMPENSATION_THRESHOLD`` to Absolute.
+        """
         if not math.isfinite(exponent):
             raise ValueError("Exponent must be finite")
         is_integer_exp = exponent == int(exponent)
+        legacy = _is_legacy(range_policy)
 
         if base.is_absolute():
             if exponent == 0:
@@ -273,11 +331,29 @@ class Operations:
             result_direction = base.direction if int(exponent) % 2 != 0 else 1
         else:
             if base.direction < 0:
-                # Negative base with fractional exponent → no real result; degrade to Absolute.
+                if not legacy:
+                    raise ValueError(
+                        "Negative base with a non-integer exponent has no real result"
+                    )
+                # LEGACY: degrade an undefined real power to Absolute.
                 return AbsoluteValue.absolute(), 0.0
             result_direction = 1
 
-        # Compute magnitude with overflow detection via logs
+        if not legacy:
+            try:
+                result_magnitude = base.magnitude**exponent
+            except OverflowError:
+                raise _overflow("compensated_power") from None
+            if math.isinf(result_magnitude):
+                raise _overflow("compensated_power")
+            if result_magnitude == 0.0:
+                return AbsoluteValue.absolute(), 1.0
+            return (
+                AbsoluteValue(magnitude=result_magnitude, direction=result_direction),
+                1.0,
+            )
+
+        # LEGACY: compute magnitude with overflow detection via logs
         try:
             log_mag = (
                 math.log10(base.magnitude) * exponent
@@ -370,28 +446,25 @@ class Operations:
 
     @staticmethod
     def compensated_exp(
-        value: AbsoluteValue, compensation_factor: float = 1.0
+        value: AbsoluteValue,
+        compensation_factor: float = 1.0,
+        *,
+        range_policy: RangePolicy | str = RangePolicy.STRICT,
     ) -> CompensatedResult:
-        """Perform compensated exponential operation."""
+        """Perform compensated exponential operation.
+
+        Overflow raises OverflowError; only ``RangePolicy.LEGACY`` saturates at
+        ``OVERFLOW_THRESHOLD`` with the logarithmic excess as diagnostic.
+        """
         if value.is_absolute():
             return AbsoluteValue.unit_positive(), 1.0
 
+        legacy = _is_legacy(range_policy)
         try:
             exp_value = math.exp(value.to_float())
-
-            if exp_value > Operations.OVERFLOW_THRESHOLD:
-                # Logarithmic compensation: log(true_value) - log(clamped_value)
-                log_compensation = value.to_float() - math.log(
-                    Operations.OVERFLOW_THRESHOLD
-                )
-                return (
-                    AbsoluteValue(magnitude=Operations.OVERFLOW_THRESHOLD, direction=1),
-                    log_compensation,
-                )
-
-            return AbsoluteValue(magnitude=exp_value, direction=1), 1.0
-
         except OverflowError:
+            if not legacy:
+                raise _overflow("compensated_exp") from None
             log_compensation = value.to_float() - math.log(
                 Operations.OVERFLOW_THRESHOLD
             )
@@ -399,6 +472,18 @@ class Operations:
                 AbsoluteValue(magnitude=Operations.OVERFLOW_THRESHOLD, direction=1),
                 log_compensation,
             )
+
+        if legacy and exp_value > Operations.OVERFLOW_THRESHOLD:
+            # Logarithmic compensation: log(true_value) - log(clamped_value)
+            log_compensation = value.to_float() - math.log(
+                Operations.OVERFLOW_THRESHOLD
+            )
+            return (
+                AbsoluteValue(magnitude=Operations.OVERFLOW_THRESHOLD, direction=1),
+                log_compensation,
+            )
+
+        return AbsoluteValue(magnitude=exp_value, direction=1), 1.0
 
     @staticmethod
     def compensated_sin(
@@ -426,15 +511,18 @@ class Operations:
     def sequence_sum(
         values: List[AbsoluteValue], use_compensation: bool = True
     ) -> CompensatedResult:
-        """Calculate compensated sum using Kahan-style summation.
+        """Calculate a sum using sequential Neumaier compensation.
 
         Compensation factor semantics:
-        - empty list → (Absolute, 0.0) — multiplicative identity, no work performed
+        - empty list → (Absolute, 0.0) — additive identity, no work performed
         - single value → (value, 0.0)
         - n>=2 with use_compensation=False → (sum, 0.0)
-        - n>=2 with use_compensation=True → (sum, |accumulated_error| / threshold)
-          (==0.0 if Kahan did not recover any precision; ≥1.0 when meaningful
-          recovery occurred — see ACT_EPSILON for the threshold scale)
+        - n>=2 with use_compensation=True → (sum, |correction| / threshold)
+
+        The threshold is COMPENSATION_THRESHOLD. The factor is a diagnostic,
+        not an error bound or a guarantee of recovered significant digits.
+        Compensation reduces rounding loss; it does not make every sum exact
+        or prevent intermediate overflow.
         """
         if not values:
             return AbsoluteValue.absolute(), 0.0
@@ -469,9 +557,15 @@ class Operations:
 
     @staticmethod
     def sequence_product(
-        values: List[AbsoluteValue], use_compensation: bool = True
+        values: List[AbsoluteValue],
+        use_compensation: bool = True,
+        *,
+        range_policy: RangePolicy | str = RangePolicy.STRICT,
     ) -> CompensatedResult:
-        """Calculate compensated product of a sequence of AbsoluteValues."""
+        """Calculate compensated product of a sequence of AbsoluteValues.
+
+        Each step is :meth:`compensated_multiply` with ``range_policy``.
+        """
         if not values:
             return AbsoluteValue.unit_positive(), 1.0
 
@@ -486,7 +580,9 @@ class Operations:
 
         for value in values[1:]:
             if use_compensation:
-                result, comp_factor = Operations.compensated_multiply(result, value)
+                result, comp_factor = Operations.compensated_multiply(
+                    result, value, range_policy=range_policy
+                )
                 total_compensation *= comp_factor
             else:
                 result = AbsoluteValue(

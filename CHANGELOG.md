@@ -1,5 +1,67 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The NumPy integration layer is correctly rounded. `compensated_array_add`
+  no longer applies a correction that could only move a correctly rounded sum
+  away from the exact one; `compensated_array_multiply` and
+  `compensated_outer_product` no longer recompute entries above `1e100` in log
+  space (that lost up to `1e-13` relative accuracy); `compensated_softmax`
+  normalises along `axis` (last by default) instead of over the whole array and
+  no longer loops in Python.
+- `Operations` no longer flushes results below `1e-15` to zero, saturates at
+  `1e100`, or maps a negative base with a fractional exponent to zero by
+  default. `RangePolicy.LEGACY` restores these rules explicitly.
+- `Compensator` records compensation needs but computes on the original
+  operands by default; operand averaging, flushing, clamping, singular
+  denominator substitution and dropping of zero results require
+  `CompensationStrategy(range_policy="legacy")`.
+- `CompensatedMatMul` and `StableSoftmax` compute correctly rounded results for
+  NumPy arrays and 1-D/2-D tensors instead of returning `np.matmul`,
+  `torch.matmul` or `torch.softmax`. `linalg.matmul` uses exact dot products.
+
+- `balansis-kernels` 0.4.0: the exact dot product uses the binned v2 kernel
+  (128-bit bins by exponent and sign, folded into the long accumulator every
+  2^22 elements). On a shared host it measured 2.0-3.0 ns per element against
+  6.5 ns for v1 at n = 1e5; 4.2 million differential cases agree with v1 bit
+  for bit. Calls on 2048 or more elements release the GIL.
+
+### Added
+
+- `evidence_balance` preserves integer support counts through cancellation
+  and distinguishes an empty sample from equal support for two alternatives.
+- `pairwise_differences` returns directed binary64 differences and their
+  signed rounding residuals for comparisons at a threshold.
+- `exact_sum(values, axis=None)` and `exact_matmul(a, b)` in `balansis.array`.
+- Native `exact_sum`, the v1 reference entry points `exact_dot_v1` and
+  `exact_sum_v1`, the `EXACT_KERNEL` name and the differential C harness
+  `native/tests/test_exact_dot_v2.c`.
+- `compensated_sum`, `compensated_sum_c`, `compensated_axis_sum` and
+  `compensated_matmul` in `balansis.numpy_integration`.
+- `RangePolicy` (`STRICT`, `LEGACY`) for `Operations` and `CompensationStrategy`.
+
+### Fixed
+
+- Resolve NumPy and Pydantic versions for current Python interpreters instead
+  of restricting every installation to NumPy 1.x.
+- Compare summation examples with the actual Python builtin, an explicit
+  sequential loop, `math.fsum` and NumPy. Python 3.12+ summation improvements
+  no longer produce misleading accuracy claims or regression failures.
+- Treat tied benchmark errors as ties; reject missing and nonfinite regression
+  metrics, including a change from zero to positive error.
+
+### Changed
+
+- Explain the library's intended users, exact dot-product contract, singular
+  policies and limits in English and Russian introductions.
+- Document `math.sumprod`, decimal and rational alternatives, and distinguish
+  compensation diagnostics from error bounds and formal models from runtime
+  implementation guarantees.
+- Execute examples and documentation snippets in validation, with current
+  Python compatibility checks and dependency metadata.
+
 ## [1.2.0]
 
 ### Added

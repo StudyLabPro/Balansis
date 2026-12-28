@@ -8,6 +8,11 @@ precision chosen from their exponents and digit counts.
 `balance()` and `account_balance(account)` return the result as `AbsoluteValue`.
 Each entry exposes `account`, `amount`, `decimal_amount` and `memo`.
 
+Use `decimal_balance` when exact decimal representation matters. The
+`AbsoluteValue` balance methods convert to float and can round. Construct monetary
+inputs from decimal strings, not previously rounded floats. This ledger is a
+numerical component, not a complete accounting or financial compliance system.
+
 ```python
 from decimal import Decimal
 from balansis.finance import Ledger

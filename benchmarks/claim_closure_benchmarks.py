@@ -10,17 +10,19 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import platform
 import statistics
 import time
 from dataclasses import asdict, dataclass
 from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
 
 import balansis
-from balansis import AbsoluteValue, Operations
+from balansis import AbsoluteValue, Operations, dot_array
 from balansis.core.eternity import SingularPolicy
 from balansis.finance.ledger import Ledger
 from balansis.linalg.svd import svd
@@ -72,6 +74,8 @@ def scenario_large_scale_aggregation() -> dict[str, object]:
     return {
         "scenario": "large_scale_aggregation",
         "builtin_sum_result": builtin_sum_result,
+        "math_fsum_result": math.fsum(float_values),
+        "numpy_sum_result": float(np.sum(float_values)),
         "naive_float_result": naive_sum_result,
         "balansis_result": act_result.to_float(),
         "balansis_compensation": compensation,
@@ -80,12 +84,33 @@ def scenario_large_scale_aggregation() -> dict[str, object]:
         and naive_sum_result == 0.0,
         "timing": {
             "builtin_sum": asdict(measure(lambda: sum(float_values))),
+            "math_fsum": asdict(measure(lambda: math.fsum(float_values))),
             "naive_float_sum": asdict(measure(lambda: naive_float_sum(float_values))),
             "balansis_sequence_sum": asdict(
                 measure(lambda: Operations.sequence_sum(balansis_values))
             ),
         },
     }
+
+
+def scenario_exact_product_dot() -> dict[str, object]:
+    epsilon = 2.0**-27
+    left = [1.0 + epsilon, -1.0]
+    right = [1.0 - epsilon, 1.0]
+    reference = float(
+        sum((Fraction(x) * Fraction(y) for x, y in zip(left, right)), Fraction())
+    )
+    result = {
+        "scenario": "exact_product_dot",
+        "expected_exact_rounded": reference,
+        "fsum_rounded_products": math.fsum(x * y for x, y in zip(left, right)),
+        "numpy_dot": float(np.dot(left, right)),
+        "balansis_dot": dot_array(left, right),
+        "contract": "exact sum of represented float64 products, rounded once",
+    }
+    if hasattr(math, "sumprod"):
+        result["math_sumprod"] = math.sumprod(left, right)
+    return result
 
 
 def scenario_cancellation_signal() -> dict[str, object]:
@@ -337,6 +362,7 @@ def build_report() -> dict[str, object]:
         source_hash.update(source.read_bytes() + b"\0")
     scenarios = [
         scenario_large_scale_aggregation(),
+        scenario_exact_product_dot(),
         scenario_cancellation_signal(),
         scenario_finance_zero_sum(),
         scenario_division_contract(),

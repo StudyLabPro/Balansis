@@ -1,0 +1,169 @@
+{
+  "protocol": "bounded-sum-v1",
+  "genesis_sha256": "e9ec371c30c051e00f3fd1b8e2e6825e8cbd11e27c58c1b3c07088b726596925",
+  "genesis": {
+    "records": 360,
+    "samples": 8640,
+    "all_masks": {
+      "cases": 2160,
+      "above": 583,
+      "at_or_below": 210,
+      "abstentions": 1367,
+      "mean_width_per_reading": 9.564823857060185,
+      "zero_fill_errors": 857,
+      "certificate_errors": 0
+    },
+    "by_mask": {
+      "complete": {
+        "cases": 360,
+        "above": 240,
+        "at_or_below": 120,
+        "abstentions": 0,
+        "mean_width_per_reading": 0.013227900752314814,
+        "zero_fill_errors": 0,
+        "certificate_errors": 0
+      },
+      "one": {
+        "cases": 360,
+        "above": 170,
+        "at_or_below": 90,
+        "abstentions": 100,
+        "mean_width_per_reading": 1.3460087528935185,
+        "zero_fill_errors": 70,
+        "certificate_errors": 0
+      },
+      "quarter": {
+        "cases": 360,
+        "above": 83,
+        "at_or_below": 0,
+        "abstentions": 277,
+        "mean_width_per_reading": 8.009923864293983,
+        "zero_fill_errors": 157,
+        "certificate_errors": 0
+      },
+      "burst": {
+        "cases": 360,
+        "above": 90,
+        "at_or_below": 0,
+        "abstentions": 270,
+        "mean_width_per_reading": 8.009972692418982,
+        "zero_fill_errors": 150,
+        "certificate_errors": 0
+      },
+      "peaks": {
+        "cases": 360,
+        "above": 0,
+        "at_or_below": 0,
+        "abstentions": 360,
+        "mean_width_per_reading": 8.009809932002316,
+        "zero_fill_errors": 240,
+        "certificate_errors": 0
+      },
+      "all": {
+        "cases": 360,
+        "above": 0,
+        "at_or_below": 0,
+        "abstentions": 360,
+        "mean_width_per_reading": 32.0,
+        "zero_fill_errors": 240,
+        "certificate_errors": 0
+      }
+    },
+    "with_partial_loss": {
+      "cases": 1440,
+      "above": 343,
+      "at_or_below": 90,
+      "abstentions": 1007,
+      "mean_width_per_reading": 6.343928810402199,
+      "zero_fill_errors": 617,
+      "certificate_errors": 0
+    },
+    "containment_failures": 0
+  },
+  "cttc": {
+    "records": 233,
+    "samples": 361248,
+    "all_masks": {
+      "cases": 1398,
+      "above": 4,
+      "at_or_below": 454,
+      "abstentions": 940,
+      "mean_width_per_reading": 18.710552310090772,
+      "zero_fill_errors": 8,
+      "certificate_errors": 0
+    },
+    "by_mask": {
+      "complete": {
+        "cases": 233,
+        "above": 2,
+        "at_or_below": 229,
+        "abstentions": 2,
+        "mean_width_per_reading": 0.0625,
+        "zero_fill_errors": 0,
+        "certificate_errors": 0
+      },
+      "one": {
+        "cases": 233,
+        "above": 2,
+        "at_or_below": 225,
+        "abstentions": 6,
+        "mean_width_per_reading": 0.10494501103715999,
+        "zero_fill_errors": 0,
+        "certificate_errors": 0
+      },
+      "quarter": {
+        "cases": 233,
+        "above": 0,
+        "at_or_below": 0,
+        "abstentions": 233,
+        "mean_width_per_reading": 16.03195628316916,
+        "zero_fill_errors": 2,
+        "certificate_errors": 0
+      },
+      "burst": {
+        "cases": 233,
+        "above": 0,
+        "at_or_below": 0,
+        "abstentions": 233,
+        "mean_width_per_reading": 16.03195628316916,
+        "zero_fill_errors": 2,
+        "certificate_errors": 0
+      },
+      "peaks": {
+        "cases": 233,
+        "above": 0,
+        "at_or_below": 0,
+        "abstentions": 233,
+        "mean_width_per_reading": 16.03195628316916,
+        "zero_fill_errors": 2,
+        "certificate_errors": 0
+      },
+      "all": {
+        "cases": 233,
+        "above": 0,
+        "at_or_below": 0,
+        "abstentions": 233,
+        "mean_width_per_reading": 64.0,
+        "zero_fill_errors": 2,
+        "certificate_errors": 0
+      }
+    },
+    "with_partial_loss": {
+      "cases": 932,
+      "above": 2,
+      "at_or_below": 225,
+      "abstentions": 705,
+      "mean_width_per_reading": 12.050203465136159,
+      "zero_fill_errors": 6,
+      "certificate_errors": 0
+    },
+    "containment_failures": 0,
+    "reader_sha256": "16b286a7ad787a2931493dfdd813e9cb38ca7f60f481dc38cc98a28c5f1b608d"
+  },
+  "stress": {
+    "cases": 1024,
+    "nearest_misses": 1024,
+    "interval_misses": 0
+  },
+  "uncompressed_cases_sha256": "199d17fe73649b99cfc6ba387fca434a061114dcfd87e46ff542b800d71fb6c2"
+}
